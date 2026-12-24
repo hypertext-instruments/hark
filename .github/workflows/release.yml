@@ -143,8 +143,11 @@ jobs:
   publish:
     name: Publish
     needs: [check, build]
-    # Runs when `build` was skipped for a crate without a binary, but not after it failed.
-    if: ${{ !cancelled() && needs.check.result == 'success' && needs.build.result != 'failure' }}
+    # Runs when `build` was skipped for a crate without a binary, but not after it failed or
+    # was cancelled, as GitHub does to a job that waits too long for a runner.
+    if: >-
+      ${{ !cancelled() && needs.check.result == 'success'
+      && contains(fromJSON('["success", "skipped"]'), needs.build.result) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

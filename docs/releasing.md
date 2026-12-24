@@ -34,7 +34,8 @@ A pull request from a fork gets no label on its own. Add it by hand before mergi
    | Windows, x86_64      | `hark-v<version>-x86_64-pc-windows-msvc.zip`       |
 
    Each holds one folder, named like the archive, with the executable, the README and the
-   license.
+   license. If a build fails or is cancelled, there is no draft: choose "Re-run failed jobs"
+   on the run in the Actions tab.
    Review the draft and publish it by hand.
 4. Publish the crates from a clean checkout of the tag. It needs `cargo login` once.
 
