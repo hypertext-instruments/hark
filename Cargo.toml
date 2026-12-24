@@ -44,7 +44,7 @@ regex-syntax = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["unbounded_depth"] }
 sha1 = "0.10"
-sha2 = "0.10"
+sha2 = "0.11"
 thiserror = "2"
 wasm-bindgen = "0.2"
 
