@@ -40,7 +40,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 pub use hark_compiler::cursor::{Completions, Cursor, Description, Item, ItemKind};
-pub use hark_compiler::program::ExternalType;
+pub use hark_compiler::program::{ExternalType, MetaValue, Scope};
 pub use hark_compiler::{Error, Rejected, Type};
 pub use hark_engine::{
     Error as ScannerError, Limit, Limits, Match, Meta, PatternMatch, Report, RuleError, Scanner,
