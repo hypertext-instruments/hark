@@ -30,7 +30,6 @@ A pull request from a fork gets no label on its own. Add it by hand before mergi
    | Linux, x86_64        | `hark-v<version>-x86_64-unknown-linux-gnu.tar.gz`  |
    | Linux, aarch64       | `hark-v<version>-aarch64-unknown-linux-gnu.tar.gz` |
    | macOS, Apple Silicon | `hark-v<version>-aarch64-apple-darwin.tar.gz`      |
-   | macOS, Intel         | `hark-v<version>-x86_64-apple-darwin.tar.gz`       |
    | Windows, x86_64      | `hark-v<version>-x86_64-pc-windows-msvc.zip`       |
 
    Each holds one folder, named like the archive, with the executable, the README and the
