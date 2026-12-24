@@ -5,12 +5,13 @@ name: Label
 # out of the notes. A branch whose prefix has no section, such as chore/ or refactor/, gets
 # no label and lands under Other changes.
 #
-# pull_request_target, so that pull requests from forks are labelled too. It runs with
-# write access, so it MUST NOT check out or run the pull request's code. The branch name
-# is untrusted input and reaches the script only through the environment.
+# A pull request from a fork is skipped, since its token cannot add labels. Someone with
+# write access labels it by hand. GitHub blocks pull_request_target, which could, in public
+# repositories. The branch name reaches the script only through the environment, so that it
+# cannot run as code.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened]
 
 # Adding a label to a pull request goes through the issues API.
@@ -21,6 +22,7 @@ permissions:
 jobs:
   label:
     name: Label from the branch
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
