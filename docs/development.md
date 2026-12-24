@@ -165,6 +165,9 @@ block says how; see the top of `crates/hark-cli/tests/book.rs`. An example that 
 block is not checked, so use those only for what cannot be. A recipe in the cookbook also needs an
 entry that it matches in `book/src/examples/cookbook.har`, with its name in the `comment`.
 
+The examples in `book/src/embedding/` are tested elsewhere: those in Rust as documentation tests of
+`hark-rules`, and those in JavaScript with the tests of `hark-wasm`.
+
 The tables of fields and functions in `book/src/reference/` are generated from the code, and a test
 fails if they are out of date. After a change to a field or a function, write them again, and add a
 condition that uses what is new below its table:

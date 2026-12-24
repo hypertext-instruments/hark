@@ -407,3 +407,8 @@ const _: fn() = || {
     shareable::<Har>();
     shareable::<Scanner<'_>>();
 };
+
+/// Runs the examples in the book.
+#[cfg(doctest)]
+#[doc = include_str!("../../../book/src/embedding/rust.md")]
+struct Book;
