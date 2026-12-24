@@ -1,0 +1,15 @@
+[book]
+title = "HARK"
+description = "How to write and run HARK rules, which find things in HAR files"
+authors = ["Hypertext Instruments"]
+language = "en"
+
+[build]
+create-missing = false
+
+[output.html]
+# Where the website is, for the links of its "not found" page.
+site-url = "/hark/"
+additional-js = ["theme/hark.js"]
+git-repository-url = "https://github.com/hypertext-instruments/hark"
+edit-url-template = "https://github.com/hypertext-instruments/hark/edit/main/book/{path}"

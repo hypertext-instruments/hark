@@ -1,0 +1,38 @@
+external list OWN_DOMAINS = ["shop.example"]
+
+private rule third_party {
+  condition:
+    not in_domain(request.url.host, OWN_DOMAINS)
+}
+
+rule weak_session_cookie : cookie {
+  condition:
+    for any c in response.cookies : (
+      c.name matches /sid|session/i and not (c.secure ?? false)
+    )
+}
+
+rule slow_answer : performance {
+  condition:
+    timings.wait > 1s
+}
+
+rule tracker : privacy {
+  condition:
+    third_party and response.mime == "image/gif"
+}
+
+rule slow_page : performance {
+  scope: page
+  condition:
+    page.pageTimings.onLoad > 3s
+}
+
+rule login_after_failure : auth {
+  scope: log
+  select:
+    login = request.method == "POST" and request.url.path == "/login"
+    failed = request.url.path == "/login" and response.status == 401
+  condition:
+    failed -> login within 60s
+}
