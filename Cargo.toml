@@ -12,7 +12,7 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "0.3.0"
+version = "0.3.1"
 authors = ["Hypertext Instruments"]
 edition = "2024"
 rust-version = "1.85"
@@ -22,13 +22,13 @@ keywords = ["har", "http", "rules", "security", "yara"]
 categories = ["parser-implementations"]
 
 [workspace.dependencies]
-hark = { package = "hark-rules", path = "crates/hark-rules", version = "0.3.0" }
+hark = { package = "hark-rules", path = "crates/hark-rules", version = "0.3.1" }
 # The next five can change in any release, so each release uses only its own.
-hark-compiler = { path = "crates/hark-compiler", version = "=0.3.0" }
-hark-engine = { path = "crates/hark-engine", version = "=0.3.0" }
-hark-har = { path = "crates/hark-har", version = "=0.3.0" }
-hark-lsp = { path = "crates/hark-lsp", version = "=0.3.0" }
-hark-syntax = { path = "crates/hark-syntax", version = "=0.3.0" }
+hark-compiler = { path = "crates/hark-compiler", version = "=0.3.1" }
+hark-engine = { path = "crates/hark-engine", version = "=0.3.1" }
+hark-har = { path = "crates/hark-har", version = "=0.3.1" }
+hark-lsp = { path = "crates/hark-lsp", version = "=0.3.1" }
+hark-syntax = { path = "crates/hark-syntax", version = "=0.3.1" }
 anstream = "1"
 anyhow = "1"
 base64 = "0.23"

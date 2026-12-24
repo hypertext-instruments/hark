@@ -269,7 +269,7 @@ dependencies = [
 
 [[package]]
 name = "hark-cli"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anstream",
  "anyhow",
@@ -284,7 +284,7 @@ dependencies = [
 
 [[package]]
 name = "hark-compiler"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "hark-har",
  "hark-syntax",
@@ -295,7 +295,7 @@ dependencies = [
 
 [[package]]
 name = "hark-engine"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64",
  "hark-compiler",
@@ -312,7 +312,7 @@ dependencies = [
 
 [[package]]
 name = "hark-har"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64",
  "encoding_rs",
@@ -326,7 +326,7 @@ dependencies = [
 
 [[package]]
 name = "hark-lsp"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "hark-rules",
  "log",
@@ -339,7 +339,7 @@ dependencies = [
 
 [[package]]
 name = "hark-rules"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "hark-compiler",
  "hark-engine",
@@ -350,11 +350,11 @@ dependencies = [
 
 [[package]]
 name = "hark-syntax"
-version = "0.3.0"
+version = "0.3.1"
 
 [[package]]
 name = "hark-wasm"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "hark-rules",
  "js-sys",
