@@ -58,7 +58,7 @@ panic = "abort"
 # For the JavaScript package, where the size of the download matters most.
 [profile.wasm-release-lto]
 inherits = "release"
-opt-level = "z"
+opt-level = "s"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
