@@ -50,12 +50,5 @@ hark --version
 
 ## Your editor
 
-Editors can show errors while you type, complete names and explain them:
-
-- **Zed:** install the [zed-hark](https://github.com/hypertext-instruments/zed-hark) extension.
-- **Neovim and Helix:** follow
-  [tree-sitter-hark](https://github.com/hypertext-instruments/tree-sitter-hark) for highlighting
-  and [hark-lsp](https://github.com/hypertext-instruments/hark/blob/main/crates/hark-lsp/README.md)
-  for the rest.
-
-Any other editor that speaks the Language Server Protocol can run `hark lsp`.
+Editors can show errors while you type, complete names and explain them. See [Editors](editors.md)
+for Zed, Neovim, Helix and others.

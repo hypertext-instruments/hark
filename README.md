@@ -72,13 +72,15 @@ project, so `cargo install hark` and `cargo add hark` do not get this one.
 
 ## Editor support
 
-[tree-sitter-hark](https://github.com/hypertext-instruments/tree-sitter-hark) highlights and
-folds rule files. Its README has the setup for Neovim and Helix. For Zed, install the
-[zed-hark](https://github.com/hypertext-instruments/zed-hark) extension.
+The book has the setup for
+[Zed, Neovim, Helix and other editors](https://hypertext-instruments.github.io/hark/editors.html).
 
 `hark lsp` is a language server. It shows the errors and warnings of `hark check` while you type,
-completes names, describes them, and formats like `hark fmt`. See
-[hark-lsp](crates/hark-lsp/README.md) for the setup.
+completes names, describes them, and formats like `hark fmt`; see
+[hark-lsp](crates/hark-lsp/README.md).
+[tree-sitter-hark](https://github.com/hypertext-instruments/tree-sitter-hark) highlights and folds
+rule files, and [zed-hark](https://github.com/hypertext-instruments/zed-hark) is the extension for
+Zed, which uses both.
 
 ## Build
 
