@@ -12,6 +12,8 @@ Branch names carry a prefix, listed in [CONTRIBUTING.md](CONTRIBUTING.md#branche
 | `release/`           | `release`       | Left out              |
 | Anything else        | None            | Other changes         |
 
+A pull request from a fork gets no label on its own. Add it by hand before merging.
+
 ## Cutting a Release
 
 1. On a `release/` branch, bump `version` in `[workspace.package]`, and the versions of the
