@@ -1,4 +1,4 @@
-//! The `hark` command: scan HAR files, check rules and format them.
+//! The `hark` command: scan HAR files, check rules and format them, also from an editor.
 
 use std::fs;
 use std::io::{self, BufWriter, ErrorKind, Read as _, Write as _};
@@ -54,6 +54,9 @@ enum Command {
 
     /// Format rule files in place.
     Fmt(Fmt),
+
+    /// Run the language server, for an editor to talk to on standard input and output.
+    Lsp(Lsp),
 }
 
 #[derive(Debug, Args)]
@@ -100,6 +103,12 @@ struct Fmt {
     /// Change nothing, and fail if a file is not formatted.
     #[arg(long)]
     check: bool,
+}
+
+#[derive(Debug, Args)]
+struct Lsp {
+    #[command(flatten)]
+    include: IncludeArgs,
 }
 
 #[derive(Debug, Args)]
@@ -165,6 +174,7 @@ fn main() -> ExitCode {
         Command::Scan(args) => scan(args),
         Command::Check(args) => Ok(check(args)),
         Command::Fmt(args) => fmt(args),
+        Command::Lsp(args) => lsp(args),
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,
@@ -355,4 +365,10 @@ fn fmt(args: &Fmt) -> anyhow::Result<bool> {
         }
     }
     Ok(formatted)
+}
+
+fn lsp(args: &Lsp) -> anyhow::Result<bool> {
+    let compiler = Compiler::new().max_include_depth(args.include.max_include_depth);
+    hark_lsp::run(&compiler)?;
+    Ok(true)
 }

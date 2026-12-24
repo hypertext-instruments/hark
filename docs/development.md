@@ -27,7 +27,8 @@ hark/
 │   ├── hark-compiler/   # Syntax tree to program: names, types, patterns, includes
 │   ├── hark-engine/     # Runs a program on a HAR file: values, search, evidence, limits
 │   ├── hark-rules/      # The public library, `hark`, and the tests of the whole language
-│   ├── hark-cli/        # The `hark` binary: scan, check, fmt
+│   ├── hark-lsp/        # The language server, which `hark lsp` runs
+│   ├── hark-cli/        # The `hark` binary: scan, check, fmt, lsp
 │   └── hark-wasm/       # The JavaScript package, for browsers and Node
 ├── docs/
 ├── rules/               # The example rules of the specification
@@ -40,8 +41,9 @@ A new crate MUST be added to `workspace.members` in the root `Cargo.toml`; there
 Dependencies go one way:
 
 ```
-hark-syntax ──┬── hark-compiler ── hark-engine ── hark-rules ──┬── hark-cli
-hark-har ─────┘                                                └── hark-wasm
+hark-syntax ──┬── hark-compiler ── hark-engine ── hark-rules ──┬── hark-lsp ── hark-cli
+hark-har ─────┘                                                ├── hark-cli
+                                                               └── hark-wasm
 ```
 
 [spec.md](spec.md) defines the language. [implementation-notes.md](implementation-notes.md)
@@ -51,8 +53,9 @@ MUST come with a change to the specification.
 ### Workspace Rules
 
 - Logic belongs in the libraries. `hark-cli` stays thin: argument parsing, logging setup,
-  and output. `hark-wasm` only turns values into JavaScript's and back. Of the libraries,
-  both depend on `hark-rules` alone.
+  and output. `hark-wasm` only turns values into JavaScript's and back, and `hark-lsp` into the
+  protocol's. Of the libraries, these three depend on `hark-rules` alone, except that `hark-cli`
+  also runs `hark-lsp`.
 - `hark-rules` is the stable interface. It re-exports what a host needs, and the other
   crates MAY change at any time. Its library is named `hark`, so code says `use hark::...`.
   The package cannot be: `hark` on crates.io is an unrelated crate.
@@ -61,7 +64,7 @@ MUST come with a change to the specification.
 - Shared metadata lives in `[workspace.package]`. Members MUST inherit it with
   `version.workspace = true`, `edition.workspace = true`, and so on. Only `name`,
   `description` and `readme` are set per crate, and what has to differ: the category of
-  `hark-cli`, and `publish` in `hark-wasm`, which goes to npm.
+  `hark-cli` and `hark-lsp`, and `publish` in `hark-wasm`, which goes to npm.
 - Each crate has its own `README.md`, which crates.io shows, and a link to `LICENSE`. Links in
   that README MUST be full URLs.
 - Lints live in `[workspace.lints]`. Every member MUST opt in with:
@@ -119,11 +122,11 @@ cargo test --doc              # Run only doc-comment examples
 cargo test -p hark-engine
 ```
 
-The libraries also run as WebAssembly. This runs their tests under Node:
+The libraries, except `hark-lsp`, also run as WebAssembly. This runs their tests under Node:
 
 ```bash
-cargo test --workspace --exclude hark-cli --exclude hark-wasm --lib --tests \
-  --target wasm32-wasip1
+cargo test --workspace --exclude hark-cli --exclude hark-lsp --exclude hark-wasm \
+  --lib --tests --target wasm32-wasip1
 ```
 
 They MUST NOT need threads, a clock, or a file system. `Compiler::compile_file` and

@@ -1,0 +1,24 @@
+[package]
+name = "hark-lsp"
+description = "The language server behind `hark lsp`"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories = ["development-tools", "text-editors"]
+
+[dependencies]
+hark.workspace = true
+log.workspace = true
+lsp-server.workspace = true
+lsp-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
