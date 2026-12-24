@@ -111,6 +111,12 @@ pub struct Signature {
 
     /// What it returns.
     pub returns: Returns,
+
+    /// How to call it, with names for its arguments.
+    pub usage: &'static str,
+
+    /// What it does, in Markdown, for editors.
+    pub doc: &'static str,
 }
 
 const fn signature(
@@ -118,12 +124,16 @@ const fn signature(
     function: Function,
     params: &'static [Param],
     returns: Returns,
+    usage: &'static str,
+    doc: &'static str,
 ) -> Signature {
     Signature {
         name,
         function,
         params,
         returns,
+        usage,
+        doc,
     }
 }
 
@@ -131,75 +141,205 @@ const ONE_STRING: &[Param] = &[Param::String];
 
 /// Every built-in function.
 pub const FUNCTIONS: &[Signature] = &[
-    signature("url", Function::Url, ONE_STRING, Returns::Url),
-    signature("json", Function::Json, ONE_STRING, Returns::Dynamic),
-    signature("jwt", Function::Jwt, ONE_STRING, Returns::Jwt),
-    signature("datetime", Function::DateTime, ONE_STRING, Returns::Time),
+    signature(
+        "url",
+        Function::Url,
+        ONE_STRING,
+        Returns::Url,
+        "url(text)",
+        "A URL, for a string such as an `Origin` header.",
+    ),
+    signature(
+        "json",
+        Function::Json,
+        ONE_STRING,
+        Returns::Dynamic,
+        "json(text)",
+        "The string parsed as JSON.",
+    ),
+    signature(
+        "jwt",
+        Function::Jwt,
+        ONE_STRING,
+        Returns::Jwt,
+        "jwt(text)",
+        "The first JSON Web Token in the string. Its signature is **not** verified.",
+    ),
+    signature(
+        "datetime",
+        Function::DateTime,
+        ONE_STRING,
+        Returns::Time,
+        "datetime(text)",
+        "A time, from ISO 8601 text. Without an offset it is UTC.",
+    ),
     signature(
         "urldecode",
         Function::UrlDecode,
         ONE_STRING,
         Returns::String,
+        "urldecode(text)",
+        "The string with `%XX` decoded. `+` stays as it is.",
     ),
     signature(
         "base64decode",
         Function::Base64Decode,
         ONE_STRING,
         Returns::String,
+        "base64decode(text)",
+        "The decoded string. Accepts both alphabets, with or without padding.",
     ),
-    signature("lower", Function::Lower, ONE_STRING, Returns::String),
+    signature(
+        "lower",
+        Function::Lower,
+        ONE_STRING,
+        Returns::String,
+        "lower(text)",
+        "The string in ASCII lower case.",
+    ),
     signature(
         "jsonpath",
         Function::JsonPath,
         &[Param::String, Param::String],
         Returns::Dynamics,
+        "jsonpath(text, query)",
+        "The values that match a JSONPath query such as `\"$..token\"`.",
     ),
     signature(
         "extract",
         Function::Extract,
         &[Param::String, Param::Regex, Param::Number],
         Returns::String,
+        "extract(text, regex, group)",
+        "A capture group of the first match, where 0 is the whole match.",
     ),
     signature(
         "in_domain",
         Function::InDomain,
         &[Param::String, Param::Strings],
         Returns::Bool,
+        "in_domain(host, domains)",
+        "Whether the host is one of the domains or a subdomain of one. Takes one domain or a list.",
     ),
     signature(
         "in_cidr",
         Function::InCidr,
         &[Param::String, Param::Strings],
         Returns::Bool,
+        "in_cidr(ip, networks)",
+        "Whether the address is in one of the networks. Takes one network or a list.",
     ),
-    signature("len", Function::Len, ONE_STRING, Returns::Number),
-    signature("count", Function::Count, &[Param::List], Returns::Number),
-    signature("entropy", Function::Entropy, ONE_STRING, Returns::Number),
-    signature("md5", Function::Md5, ONE_STRING, Returns::String),
-    signature("sha1", Function::Sha1, ONE_STRING, Returns::String),
-    signature("sha256", Function::Sha256, ONE_STRING, Returns::String),
-    signature("abs", Function::Abs, &[Param::Number], Returns::Number),
-    signature("sum", Function::Sum, &[Param::Numbers], Returns::Number),
-    signature("min", Function::Min, &[Param::Ordered], Returns::Item),
-    signature("max", Function::Max, &[Param::Ordered], Returns::Item),
-    signature("mean", Function::Mean, &[Param::Numbers], Returns::Number),
+    signature(
+        "len",
+        Function::Len,
+        ONE_STRING,
+        Returns::Number,
+        "len(text)",
+        "The length in bytes. Count the items of a list with `count()`.",
+    ),
+    signature(
+        "count",
+        Function::Count,
+        &[Param::List],
+        Returns::Number,
+        "count(list)",
+        "The number of items.",
+    ),
+    signature(
+        "entropy",
+        Function::Entropy,
+        ONE_STRING,
+        Returns::Number,
+        "entropy(text)",
+        "Shannon entropy in bits per byte, 0 to 8.",
+    ),
+    signature(
+        "md5",
+        Function::Md5,
+        ONE_STRING,
+        Returns::String,
+        "md5(text)",
+        "The MD5 digest, as lower-case hex.",
+    ),
+    signature(
+        "sha1",
+        Function::Sha1,
+        ONE_STRING,
+        Returns::String,
+        "sha1(text)",
+        "The SHA-1 digest, as lower-case hex.",
+    ),
+    signature(
+        "sha256",
+        Function::Sha256,
+        ONE_STRING,
+        Returns::String,
+        "sha256(text)",
+        "The SHA-256 digest, as lower-case hex.",
+    ),
+    signature(
+        "abs",
+        Function::Abs,
+        &[Param::Number],
+        Returns::Number,
+        "abs(number)",
+        "The absolute value.",
+    ),
+    signature(
+        "sum",
+        Function::Sum,
+        &[Param::Numbers],
+        Returns::Number,
+        "sum(list)",
+        "The sum, 0 for an empty list.",
+    ),
+    signature(
+        "min",
+        Function::Min,
+        &[Param::Ordered],
+        Returns::Item,
+        "min(list)",
+        "The smallest item. `undefined` for an empty list.",
+    ),
+    signature(
+        "max",
+        Function::Max,
+        &[Param::Ordered],
+        Returns::Item,
+        "max(list)",
+        "The largest item. `undefined` for an empty list.",
+    ),
+    signature(
+        "mean",
+        Function::Mean,
+        &[Param::Numbers],
+        Returns::Number,
+        "mean(list)",
+        "The mean. `undefined` for an empty list.",
+    ),
     signature(
         "stddev",
         Function::StdDev,
         &[Param::Numbers],
         Returns::Number,
+        "stddev(list)",
+        "The population standard deviation. `undefined` for an empty list.",
     ),
     signature(
         "distinct",
         Function::Distinct,
         &[Param::List],
         Returns::Same,
+        "distinct(list)",
+        "The list without duplicates, in first-seen order.",
     ),
     signature(
         "deltas",
         Function::Deltas,
         &[Param::Ordered],
         Returns::Numbers,
+        "deltas(list)",
+        "The differences between neighbors, one item fewer than the list.",
     ),
 ];
 
@@ -265,6 +405,20 @@ impl Returns {
                 Some(ty) => ty.clone(),
                 None => Type::Dynamic,
             },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FUNCTIONS;
+
+    #[test]
+    fn usage_names_every_argument() {
+        for function in FUNCTIONS {
+            let usage = function.usage.strip_prefix(function.name).unwrap();
+            assert_eq!(usage.split(',').count(), function.params.len(), "{usage}");
+            assert!(function.doc.ends_with('.'), "{usage}");
         }
     }
 }

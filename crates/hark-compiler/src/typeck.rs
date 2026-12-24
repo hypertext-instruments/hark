@@ -1,5 +1,7 @@
 //! Checks one rule, and lowers it to the form the engine runs.
 
+use std::collections::HashSet;
+
 use hark_har::jsonpath::JsonPath;
 use hark_har::schema::{
     self, BODY_PARTS, Field, FieldType, NamedKind, ObjectKind, TIME_PARTS, URL_PARTS,
@@ -14,6 +16,7 @@ use hark_syntax::ast::{
 use hark_syntax::span::Span;
 
 use crate::builtins::{self, Function, Param, Signature};
+use crate::cursor::{self, Item, ItemKind, Probe};
 use crate::pattern::{self, compile_regex};
 use crate::program::{Expr, MetaValue, Pattern, PatternRef, Place, Rule, Shape, Source, Target};
 use crate::resolve::{State, Symbol};
@@ -53,7 +56,10 @@ pub(crate) struct Checker<'a> {
     max_loop_nesting: usize,
     context: Context,
     locals: Vec<(String, Type)>,
-    selects: Vec<String>,
+
+    /// The sets, and where each is defined.
+    selects: Vec<(String, Span)>,
+
     patterns: Vec<PatternInfo>,
 
     /// How many `for .. of` loops enclose the expression.
@@ -68,6 +74,9 @@ struct PatternInfo {
     name: String,
     span: Span,
     used: bool,
+
+    /// All of the definition.
+    definition: Span,
 }
 
 impl<'a> Checker<'a> {
@@ -123,6 +132,131 @@ impl<'a> Checker<'a> {
 
     fn accept<T>(&mut self, result: Result<T, Diagnostic>) -> Checked<T> {
         result.map_err(|error| self.report(error)).ok()
+    }
+
+    // Questions of an editor.
+
+    /// Answers if the question is about the name at `span`.
+    fn answer(&mut self, span: Span, items: impl FnOnce(&Self, &Probe) -> Vec<Item>) {
+        let Some(probe) = self.state.probe.take() else {
+            return;
+        };
+        let answer = probe.is_about(span).then(|| items(self, &probe));
+        let probe = self.state.probe.insert(probe);
+        if let Some(answer) = answer {
+            probe.answer(answer);
+        }
+    }
+
+    /// Checks arguments that an error keeps from being checked, in case the cursor is there.
+    fn look_into(&mut self, args: &[Ast]) {
+        if self.state.probe.is_some() {
+            for arg in args {
+                self.expr(arg);
+            }
+        }
+    }
+
+    /// Every name that an expression can start with, in the order in which they hide each
+    /// other.
+    fn visible(&self, probe: &Probe) -> Vec<Item> {
+        let mut items = self.visible_variables();
+        items.extend(self.selects.iter().map(|(name, definition)| {
+            let definition = probe.definition(*definition);
+            Item::new(name, ItemKind::Set, definition, "")
+        }));
+        let mut symbols: Vec<_> = self.state.symbols.iter().collect();
+        symbols.sort_by_key(|(name, _)| *name);
+        for (name, symbol) in symbols {
+            let is_usable = match symbol {
+                Symbol::Constant(..) | Symbol::Regex(_) => true,
+                Symbol::External(..) | Symbol::Extension(_) => self.context != Context::Constant,
+                Symbol::Rule(_, scope) => match self.context {
+                    Context::Constant => false,
+                    Context::Entry => *scope == Scope::Entry,
+                    Context::Page | Context::Log => true,
+                },
+            };
+            if is_usable {
+                let extension =
+                    || Item::new(name, ItemKind::Extension, format!("import {name:?}"), "");
+                let known = probe.definitions.get(name).cloned();
+                items.push(known.unwrap_or_else(extension));
+            }
+        }
+        items.extend(self.visible_builtins());
+        let mut seen = HashSet::new();
+        items.retain(|item| seen.insert(item.name.clone()));
+        // A function is called, so nothing but a rule hides it.
+        let is_rule = |name: &str| matches!(self.state.symbols.get(name), Some(Symbol::Rule(..)));
+        let functions = builtins::FUNCTIONS.iter();
+        items.extend(
+            functions
+                .filter(|function| !is_rule(function.name))
+                .map(Item::function),
+        );
+        items
+    }
+
+    fn visible_variables(&self) -> Vec<Item> {
+        let mut seen = HashSet::new();
+        self.locals
+            .iter()
+            .rev()
+            .filter(|(name, _)| seen.insert(name))
+            .map(|(name, ty)| Item::value(name, ItemKind::Variable, ty, ""))
+            .collect()
+    }
+
+    /// The names of values that HARK defines.
+    fn visible_builtins(&self) -> Vec<Item> {
+        let object = |name, kind, doc| Item::value(name, ItemKind::Field, &Type::Object(kind), doc);
+        let entries = |doc| Item::value("entries", ItemKind::Field, &Type::entries(), doc);
+        let mut items = match self.context {
+            Context::Constant => return Vec::new(),
+            Context::Entry => {
+                let mut items = cursor::fields(ObjectKind::Entry);
+                items.push(object("entry", ObjectKind::Entry, "The current entry."));
+                items.push(entries("Every entry of the file."));
+                items
+            }
+            Context::Page => vec![
+                object("page", ObjectKind::Page, "The current page."),
+                entries("The entries of the current page."),
+            ],
+            Context::Log => vec![entries("Every entry of the file.")],
+        };
+        let pages = Type::list(Type::Object(ObjectKind::Page));
+        items.push(Item::value(
+            "pages",
+            ItemKind::Field,
+            &pages,
+            "Every page of the file.",
+        ));
+        items.push(object("log", ObjectKind::Log, "The whole file."));
+        items
+    }
+
+    /// The places that a pattern can search.
+    fn visible_places(&self) -> Vec<Item> {
+        let mut items = self.visible_variables();
+        if self.context == Context::Entry {
+            let fields = self.visible_builtins();
+            let is_place = |item: &Item| !matches!(item.name.as_str(), "entries" | "pages" | "log");
+            items.extend(fields.into_iter().filter(is_place));
+        }
+        items
+    }
+
+    fn visible_patterns(&self, probe: &Probe, sigil: char) -> Vec<Item> {
+        let named = self.patterns.iter().filter(|pattern| pattern.name != "$");
+        named
+            .map(|pattern| {
+                let name = format!("{sigil}{}", &pattern.name[1..]);
+                let definition = probe.definition(pattern.definition);
+                Item::new(name, ItemKind::Pattern, definition, "")
+            })
+            .collect()
     }
 
     // Rules.
@@ -212,6 +346,7 @@ impl<'a> Checker<'a> {
                 name: name.clone(),
                 span: definition.name.span,
                 used: false,
+                definition: pattern_span(definition),
             });
             let targets = self.own_targets(definition);
             let Some(compiled) = self.accept(pattern::compile(definition)) else {
@@ -292,9 +427,9 @@ impl<'a> Checker<'a> {
         }
         let outer = std::mem::replace(&mut self.context, Context::Entry);
         let mut predicates = Vec::with_capacity(rule.selects.len());
-        let mut names: Vec<String> = Vec::with_capacity(rule.selects.len());
+        let mut names: Vec<(String, Span)> = Vec::with_capacity(rule.selects.len());
         for select in &rule.selects {
-            if names.contains(&select.name.text) {
+            if names.iter().any(|(name, _)| *name == select.name.text) {
                 self.report(Diagnostic::error(
                     select.name.span,
                     format!("set `{}` is already defined in this rule", select.name.text),
@@ -302,7 +437,8 @@ impl<'a> Checker<'a> {
             }
             let predicate = self.condition(&select.predicate, "a set's predicate");
             predicates.push(predicate.unwrap_or(Expr::Bool(false)));
-            names.push(select.name.text.clone());
+            let definition = select.name.span.to(select.predicate.span);
+            names.push((select.name.text.clone(), definition));
         }
         // Visible only now: a predicate tests one entry, and cannot refer to a set.
         self.selects = names;
@@ -341,6 +477,14 @@ impl<'a> Checker<'a> {
     // level of nesting.
 
     fn expr(&mut self, ast: &Ast) -> Checked<Typed> {
+        let checked = self.checked_expr(ast);
+        if checked.is_none() && self.state.probe.is_some() {
+            return Some((Expr::Bool(false), Type::Dynamic));
+        }
+        checked
+    }
+
+    fn checked_expr(&mut self, ast: &Ast) -> Checked<Typed> {
         let boolean = |expr| Some((expr, Type::Bool));
         match &ast.kind {
             ExprKind::Str(value) => Some((Expr::String(value.as_slice().into()), Type::String)),
@@ -569,6 +713,15 @@ impl<'a> Checker<'a> {
                 return Some(self.state.program.regexes.len() - 1);
             }
             ExprKind::Path(path) if path.args.is_none() && path.steps.is_empty() => {
+                self.answer(path.head.span, |checker, probe| {
+                    let is_regex = |item: &Item| {
+                        let symbol = checker.state.symbols.get(&item.name);
+                        matches!(symbol, Some(Symbol::Regex(_)))
+                    };
+                    let mut items = checker.visible(probe);
+                    items.retain(is_regex);
+                    items
+                });
                 if let Some(Symbol::Regex(index)) = self.symbol(&path.head.text) {
                     return Some(index);
                 }
@@ -776,6 +929,11 @@ impl<'a> Checker<'a> {
     fn sequence(&mut self, steps: &[Name], within: Option<&Ast>) -> Checked<Typed> {
         let mut exprs = Vec::with_capacity(steps.len());
         for step in steps {
+            self.answer(step.span, |checker, probe| {
+                let mut items = checker.visible(probe);
+                items.retain(|item| matches!(item.kind, ItemKind::Set | ItemKind::Variable));
+                items
+            });
             let (expr, ty) = self.name(step)?;
             if ty != Type::entries() {
                 return self.error(
@@ -796,6 +954,9 @@ impl<'a> Checker<'a> {
     // Patterns.
 
     fn pattern_ref(&mut self, name: &Name, sigil: char) -> Checked<PatternRef> {
+        self.answer(name.span, |checker, probe| {
+            checker.visible_patterns(probe, sigil)
+        });
         if name.text.is_empty() {
             if self.pattern_loops > 0 {
                 return Some(PatternRef::Current);
@@ -893,6 +1054,7 @@ impl<'a> Checker<'a> {
 
     /// Checks a path that names somewhere to search.
     fn place(&mut self, path: &Path) -> Checked<Place> {
+        self.answer(path.head.span, |checker, _| checker.visible_places());
         // A part of an entry that does not depend on any variable gets a number, so that
         // the engine can remember what it found there.
         if let Some((entry, prefix)) = self.entry_root(path) {
@@ -1001,6 +1163,14 @@ impl<'a> Checker<'a> {
     // Paths.
 
     fn path(&mut self, path: &Path) -> Checked<Typed> {
+        self.answer(path.head.span, |checker, probe| {
+            let mut items = checker.visible(probe);
+            // In a name that is still to be written before `(a or b)`, nothing is called.
+            if probe.is_called(path.head.span) {
+                items.retain(|item| matches!(item.kind, ItemKind::Rule | ItemKind::Function));
+            }
+            items
+        });
         let (value, ty) = self.head(path)?;
         let consumed = self.consumed_steps(path);
         self.steps(value, ty, &path.steps[consumed..])
@@ -1037,7 +1207,7 @@ impl<'a> Checker<'a> {
         if let Some(index) = self.local(&name.text) {
             return Some((Expr::Local(index), self.locals[index].1.clone()));
         }
-        if let Some(index) = self.selects.iter().position(|set| *set == name.text) {
+        if let Some(index) = self.selects.iter().position(|set| set.0 == name.text) {
             return Some((Expr::Select(index), Type::entries()));
         }
         match self.symbol(&name.text) {
@@ -1141,7 +1311,7 @@ impl<'a> Checker<'a> {
             );
         }
         let mut names: Vec<String> = self.locals.iter().map(|(name, _)| name.clone()).collect();
-        names.extend(self.selects.iter().cloned());
+        names.extend(self.selects.iter().map(|(name, _)| name.clone()));
         names.extend(self.state.symbols.keys().cloned());
         // `HashMap` has no order of its own, and the suggestion has to be the same each time.
         names.sort();
@@ -1190,6 +1360,9 @@ impl<'a> Checker<'a> {
 
     fn steps(&mut self, mut value: Expr, mut ty: Type, steps: &[Step]) -> Checked<Typed> {
         for step in steps {
+            if let Step::Field { name, .. } = step {
+                self.answer(name.span, |_, _| cursor::members(&ty));
+            }
             (value, ty) = match step {
                 Step::Field { name, args: None } => self.field(value, &ty, name)?,
                 Step::Field {
@@ -1247,10 +1420,10 @@ impl<'a> Checker<'a> {
     fn part<P: Copy>(
         &mut self,
         whole: &str,
-        parts: &[(&str, P, FieldType)],
+        parts: &[schema::Part<P>],
         name: &Name,
     ) -> Checked<(P, Type)> {
-        if let Some(&(_, part, ty)) = parts.iter().find(|part| part.0 == name.text) {
+        if let Some(&(_, part, ty, _)) = parts.iter().find(|part| part.0 == name.text) {
             return Some((part, ty.into()));
         }
         let names = parts.iter().map(|part| part.0).collect();
@@ -1259,14 +1432,19 @@ impl<'a> Checker<'a> {
 
     fn method(&mut self, value: Expr, ty: &Type, name: &Name, args: &[Ast]) -> Checked<Typed> {
         let Type::Named(_) = ty else {
+            self.look_into(args);
             return self.error(name.span, format!("{ty} has no function `{}`", name.text));
         };
         let build = match name.text.as_str() {
             "has" => Expr::Has,
             "all" => Expr::All,
-            _ => return self.unknown("list function", name, vec!["has", "all"]),
+            _ => {
+                self.look_into(args);
+                return self.unknown("list function", name, vec!["has", "all"]);
+            }
         };
         let [arg] = args else {
+            self.look_into(args);
             return self.error(name.span, format!("`{}` takes one name", name.text));
         };
         let (arg_expr, arg_ty) = self.expr(arg)?;
@@ -1335,11 +1513,12 @@ impl<'a> Checker<'a> {
             return self.rule_call(name, index, scope, args);
         }
         let Some(signature) = builtins::function(&name.text) else {
+            self.look_into(args);
             let names = builtins::FUNCTIONS.iter().map(|function| function.name);
             return self.unknown("function", name, names.collect());
         };
         if args.len() != signature.params.len() {
-            return self.wrong_count(name, signature.params.len(), args.len());
+            return self.wrong_count(name, signature.params.len(), args);
         }
         if signature.function == Function::Extract {
             return self.extract(args);
@@ -1360,7 +1539,9 @@ impl<'a> Checker<'a> {
         Some((Expr::Call(signature.function, exprs), returns))
     }
 
-    fn wrong_count(&mut self, name: &Name, wanted: usize, found: usize) -> Checked<Typed> {
+    fn wrong_count(&mut self, name: &Name, wanted: usize, args: &[Ast]) -> Checked<Typed> {
+        self.look_into(args);
+        let found = args.len();
         let plural = if wanted == 1 { "" } else { "s" };
         self.error(
             name.span,
@@ -1467,7 +1648,7 @@ impl<'a> Checker<'a> {
             Scope::Page | Scope::Log => return self.rule_name(name, index, scope),
         };
         let [arg] = args else {
-            return self.wrong_count(name, 1, args.len());
+            return self.wrong_count(name, 1, args);
         };
         let (expr, ty) = self.expr(arg)?;
         if ty != wanted {
@@ -1485,6 +1666,12 @@ impl<'a> Checker<'a> {
         }
         let extensions = self.extensions;
         let extension = &extensions[extension];
+        if let Some(Step::Field { name, .. }) = path.steps.first() {
+            let functions = extension.functions.iter();
+            self.answer(name.span, |_, _| {
+                functions.map(Item::extension_function).collect()
+            });
+        }
         let Some(Step::Field {
             name,
             args: Some(args),
@@ -1500,6 +1687,7 @@ impl<'a> Checker<'a> {
         };
         let functions = &extension.functions;
         let Some(function) = functions.iter().find(|function| function.name == name.text) else {
+            self.look_into(args);
             let names = functions.iter().map(|function| function.name.as_str());
             return self.unknown(
                 &format!("function of `{}`", extension.name),
@@ -1508,7 +1696,7 @@ impl<'a> Checker<'a> {
             );
         };
         if args.len() != function.params.len() {
-            return self.wrong_count(name, function.params.len(), args.len());
+            return self.wrong_count(name, function.params.len(), args);
         }
         let mut exprs = Vec::with_capacity(args.len());
         for (arg, param) in args.iter().zip(&function.params) {
@@ -1527,6 +1715,20 @@ impl<'a> Checker<'a> {
         });
         Some((Expr::CallExtension(index, exprs), function.returns.clone()))
     }
+}
+
+/// Where all of a pattern's definition is.
+fn pattern_span(pattern: &ast::Pattern) -> Span {
+    let kind = match &pattern.kind {
+        PatternKind::Text(text) => text.span,
+        PatternKind::Regex(regex) => regex.span,
+        PatternKind::Hex(_, span) => *span,
+    };
+    let modifiers = pattern.modifiers.iter().map(|(_, span)| *span);
+    let targets = pattern.targets.iter().map(|path| path.span);
+    modifiers
+        .chain(targets)
+        .fold(pattern.name.span.to(kind), Span::to)
 }
 
 fn entry_type() -> Type {

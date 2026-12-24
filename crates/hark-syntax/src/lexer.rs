@@ -167,22 +167,52 @@ pub fn tokenize(file: FileId, src: &str) -> Result<Vec<Token>, Diagnostic> {
 ///
 /// Returns a diagnostic at the first text that is not a token.
 pub fn tokenize_with_comments(file: FileId, src: &str) -> Result<Vec<Token>, Diagnostic> {
-    let mut lexer = Lexer {
-        file,
-        src,
-        bytes: src.as_bytes(),
-        pos: if src.starts_with('\u{feff}') { 3 } else { 0 },
-    };
+    let mut lexer = Lexer::new(file, src);
     let mut tokens = Vec::new();
-    let mut last = [TokenKind::Eof; 2];
     loop {
-        let hex_allowed = last == [TokenKind::PatternId, TokenKind::Assign];
-        let token = lexer.next(hex_allowed)?;
+        let token = lexer.next()?;
         tokens.push(token);
-        match token.kind {
-            TokenKind::Eof => return Ok(tokens),
-            TokenKind::Comment => {}
-            kind => last = [last[1], kind],
+        if token.kind == TokenKind::Eof {
+            return Ok(tokens);
+        }
+    }
+}
+
+/// Splits `src` into tokens, dropping comments and text that is not a token.
+pub(crate) fn tokenize_leniently(file: FileId, src: &str) -> Vec<Token> {
+    let mut lexer = Lexer::new(file, src);
+    let mut tokens = Vec::new();
+    loop {
+        match lexer.next() {
+            Ok(token) if token.kind == TokenKind::Comment => {}
+            Ok(token) => {
+                tokens.push(token);
+                if token.kind == TokenKind::Eof {
+                    return tokens;
+                }
+            }
+            Err(_) => lexer.skip_bad_text(),
+        }
+    }
+}
+
+/// Whether text written at the end of `src` would be code, rather than a part of a string,
+/// a regular expression, a byte pattern or a comment.
+pub(crate) fn ends_in_code(src: &str) -> bool {
+    let mut lexer = Lexer::new(FileId(0), src);
+    loop {
+        match lexer.next() {
+            Ok(token) if token.kind == TokenKind::Eof => return true,
+            Ok(token) if token.kind == TokenKind::Comment && token.span.end == src.len() => {
+                return src[token.span.start..].starts_with("/*");
+            }
+            Ok(_) => {}
+            Err(_) => {
+                lexer.skip_bad_text();
+                if lexer.pos == src.len() {
+                    return false;
+                }
+            }
         }
     }
 }
@@ -192,9 +222,33 @@ struct Lexer<'a> {
     src: &'a str,
     bytes: &'a [u8],
     pos: usize,
+
+    /// The kinds of the last two tokens that are not comments.
+    last: [TokenKind; 2],
 }
 
-impl Lexer<'_> {
+impl<'a> Lexer<'a> {
+    fn new(file: FileId, src: &'a str) -> Self {
+        Self {
+            file,
+            src,
+            bytes: src.as_bytes(),
+            pos: if src.starts_with('\u{feff}') { 3 } else { 0 },
+            last: [TokenKind::Eof; 2],
+        }
+    }
+
+    /// Moves on after an error, so that the text behind it can be read.
+    fn skip_bad_text(&mut self) {
+        self.last = [TokenKind::Eof; 2];
+        let rest = &self.src[self.pos..];
+        if rest.starts_with("/*") {
+            self.pos = self.src.len();
+        } else if !rest.starts_with('\n') {
+            self.pos += rest.chars().next().map_or(0, char::len_utf8);
+        }
+    }
+
     fn peek(&self, ahead: usize) -> u8 {
         self.bytes.get(self.pos + ahead).copied().unwrap_or(0)
     }
@@ -217,14 +271,18 @@ impl Lexer<'_> {
         }
     }
 
-    fn next(&mut self, hex_allowed: bool) -> Result<Token, Diagnostic> {
+    fn next(&mut self) -> Result<Token, Diagnostic> {
         self.take_while(|b| b.is_ascii_whitespace());
         let start = self.pos;
+        let hex_allowed = self.last == [TokenKind::PatternId, TokenKind::Assign];
         let kind = if start >= self.bytes.len() {
             TokenKind::Eof
         } else {
             self.kind(start, hex_allowed)?
         };
+        if kind != TokenKind::Comment {
+            self.last = [self.last[1], kind];
+        }
         Ok(Token {
             kind,
             span: self.span_from(start),
@@ -445,6 +503,52 @@ mod tests {
     fn comments_and_expressions_share_a_slash() {
         use TokenKind::{Eof, Regex};
         assert_eq!(kinds("/a\\/b/i // c\n/* d */"), [Regex, Eof]);
+    }
+
+    #[test]
+    fn reading_goes_on_after_bad_text() {
+        use TokenKind::{Eof, Name};
+        for src in [
+            "a \"bc\n d",
+            "a ^ d",
+            "a é d",
+            "a 5min d",
+            "a /b\nd",
+            "a \"\\\n d",
+        ] {
+            let tokens = tokenize_leniently(FileId(0), src);
+            let kinds: Vec<_> = tokens.iter().map(|token| token.kind).collect();
+            assert_eq!(kinds, [Name, Name, Eof], "{src}");
+        }
+        assert_eq!(tokenize_leniently(FileId(0), "a /* b").len(), 2);
+    }
+
+    #[test]
+    fn code_is_told_from_text() {
+        for src in [
+            "",
+            "a ",
+            "a.",
+            "\"b\"",
+            "/* c */",
+            "// c\n",
+            "$a = { 4D }",
+            "\"b\n a",
+        ] {
+            assert!(ends_in_code(src), "{src}");
+        }
+        for src in [
+            "\"",
+            "a \"b",
+            "a /b",
+            "/* c",
+            "// c",
+            "//",
+            "$a = { 4D",
+            "\"\\",
+        ] {
+            assert!(!ends_in_code(src), "{src}");
+        }
     }
 
     #[test]

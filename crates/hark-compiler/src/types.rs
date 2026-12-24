@@ -51,6 +51,25 @@ impl Type {
         Self::list(Self::Object(ObjectKind::Entry))
     }
 
+    /// A short name, as the specification writes it.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Bool => "bool",
+            Self::Number => "number",
+            Self::String => "string",
+            Self::Url => "url",
+            Self::Time => "time",
+            Self::Body => "body",
+            Self::Named(_) => "named list",
+            Self::List(item) if **item == Self::Object(ObjectKind::Entry) => "list of entries",
+            Self::List(item) if **item == Self::Object(ObjectKind::Page) => "list of pages",
+            Self::List(_) => "list",
+            Self::Object(kind) => kind.name(),
+            Self::Dynamic => "dynamic",
+        }
+    }
+
     /// Whether a value of this type is always a string.
     #[must_use]
     pub const fn is_string(&self) -> bool {

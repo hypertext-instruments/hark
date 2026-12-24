@@ -464,7 +464,7 @@ impl<'s, 'a> Run<'s, 'a> {
 
     /// `value.name`, for a value whose type was not known until now.
     fn member(&mut self, value: &Value, name: &str) -> Eval<Value> {
-        fn part<P: Copy>(parts: &[(&str, P, FieldType)], name: &str) -> Option<P> {
+        fn part<P: Copy>(parts: &[schema::Part<P>], name: &str) -> Option<P> {
             parts.iter().find(|part| part.0 == name).map(|part| part.1)
         }
         Ok(match value {

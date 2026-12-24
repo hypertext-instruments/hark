@@ -110,6 +110,23 @@ impl Editor {
         self.ask("textDocument/formatting", params).unwrap()
     }
 
+    /// Asks about the end of `before`, the text up to the cursor.
+    fn ask_at(&mut self, method: &str, uri: &str, before: &str) -> Value {
+        let line = before.matches('\n').count();
+        let column = before.lines().next_back().unwrap_or_default();
+        let column = column.encode_utf16().count();
+        let position = json!({ "line": line, "character": column });
+        let params = json!({ "textDocument": { "uri": uri }, "position": position });
+        self.ask(method, params).unwrap()
+    }
+
+    fn labels(&mut self, uri: &str, before: &str) -> Vec<String> {
+        let items = self.ask_at("textDocument/completion", uri, before);
+        let items = items.as_array().cloned().unwrap_or_default();
+        let label = |item: &Value| item["label"].as_str().unwrap().to_owned();
+        items.iter().map(label).collect()
+    }
+
     fn stop(mut self) {
         self.ask("shutdown", Value::Null).unwrap();
         self.tell("exit", Value::Null);
@@ -299,10 +316,80 @@ fn formatting_edits_only_what_differs() {
 }
 
 #[test]
+fn completion_offers_what_fits() {
+    let mut editor = Editor::new();
+    let before = "rule a {\n  condition: \"😀\" == request.url.ho";
+    editor.open(FILE, &format!("{before}x and\n}}"));
+    let items = editor.ask_at("textDocument/completion", FILE, before);
+    let host = json!({
+        "label": "host",
+        "kind": 5,
+        "detail": "string",
+        "documentation": {
+            "kind": "markdown",
+            "value": "The host, in lower case and without a trailing dot.",
+        },
+        "sortText": "0002",
+        "textEdit": {
+            "range": {
+                "start": { "line": 1, "character": 33 },
+                "end": { "line": 1, "character": 36 },
+            },
+            "newText": "host",
+        },
+    });
+    assert_eq!(items[2], host);
+    assert_eq!(editor.labels("file:///rules/not-open.hark", ""), [""; 0]);
+    assert_eq!(editor.labels(FILE, "rule "), [""; 0]);
+    editor.stop();
+}
+
+#[test]
+fn hover_tells_what_a_name_is() {
+    let mut editor = Editor::new();
+    let text = "const LIMIT = 5\nrule a { condition: time > LIMIT }";
+    editor.open(FILE, text);
+    let hover = editor.ask_at("textDocument/hover", FILE, &text[..text.len() - 3]);
+    assert_eq!(hover["contents"]["value"], "```hark\nconst LIMIT = 5\n```");
+    let start = json!({ "line": 1, "character": 27 });
+    assert_eq!(hover["range"]["start"], start);
+    let hover = editor.ask_at(
+        "textDocument/hover",
+        FILE,
+        "const LIMIT = 5\nrule a { condition: ti",
+    );
+    let expected = "```hark\ntime: number\n```\n\nTotal elapsed time in milliseconds.";
+    assert_eq!(hover["contents"]["value"], expected);
+    let nothing = editor.ask_at("textDocument/hover", FILE, "const LIMIT =");
+    assert_eq!(nothing, Value::Null);
+    editor.stop();
+}
+
+#[test]
+fn a_part_of_an_open_file_knows_its_names() {
+    let folder = Folder::new("part", &[]);
+    let [main, part] = ["main.hark", "part.hark"].map(|name| folder.uri(name));
+    let mut editor = Editor::new();
+    let text = "rule a { condition: time > ";
+    editor.open(&part, text);
+    editor.problems(&part);
+    assert!(!editor.labels(&part, text).contains(&"LIMIT".to_owned()));
+    editor.open(&main, "const LIMIT = 1\ninclude \"part.hark\"");
+    editor.problems(&main);
+    assert!(editor.labels(&part, text).contains(&"LIMIT".to_owned()));
+    // It still answers if the other file no longer includes it, but has not been checked.
+    editor.change(&main, 2, "const LIMIT = 1");
+    assert!(editor.labels(&part, text).contains(&"time".to_owned()));
+    editor.stop();
+}
+
+#[test]
 fn unknown_and_bad_messages_do_not_stop_it() {
     let mut editor = Editor::new();
+    let rename = editor.ask("textDocument/rename", json!({}));
+    assert_eq!(rename, Err(ErrorCode::MethodNotFound as i32));
     let hover = editor.ask("textDocument/hover", json!({}));
-    assert_eq!(hover, Err(ErrorCode::MethodNotFound as i32));
+    assert_eq!(hover, Err(ErrorCode::InvalidParams as i32));
     let format = editor.ask("textDocument/formatting", json!({ "options": 1 }));
     assert_eq!(format, Err(ErrorCode::InvalidParams as i32));
     editor.tell("$/setTrace", json!({ "value": "off" }));

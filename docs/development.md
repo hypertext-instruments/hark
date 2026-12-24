@@ -60,7 +60,9 @@ MUST come with a change to the specification.
   crates MAY change at any time. Its library is named `hark`, so code says `use hark::...`.
   The package cannot be: `hark` on crates.io is an unrelated crate.
 - `crates/hark-har/src/schema.rs` is the one table of HAR fields. The compiler checks names and
-  types against it and the engine reads by it, so a new field is added only there.
+  types against it and the engine reads by it, so a new field is added only there. It also has the
+  descriptions that editors show, as `crates/hark-compiler/src/builtins.rs` has for functions and
+  `crates/hark-syntax/src/words.rs` for reserved words.
 - Shared metadata lives in `[workspace.package]`. Members MUST inherit it with
   `version.workspace = true`, `edition.workspace = true`, and so on. Only `name`,
   `description` and `readme` are set per crate, and what has to differ: the category of
