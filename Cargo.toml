@@ -55,6 +55,11 @@ lto = true
 codegen-units = 1
 panic = "abort"
 
+# For the JavaScript package, where the size of the download matters most.
+[profile.wasm-release-lto]
+inherits = "release"
+opt-level = "z"
+
 [workspace.lints.rust]
 unsafe_code = "deny"
 elided_lifetimes_in_paths = "warn"

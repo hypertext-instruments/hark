@@ -1,5 +1,5 @@
-// Tests the package that `wasm-pack build crates/hark-wasm --target web` makes, as its
-// users see it.
+// Tests the package that wasm-pack makes, as its users see it. docs/development.md has the
+// command that builds it.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";

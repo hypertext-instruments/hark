@@ -23,8 +23,8 @@ serde_json.workspace = true
 wasm-bindgen.workspace = true
 
 # What the compiler uses, which every browser has had since 2022. `wasm-opt` rejects it
-# unless told.
-[package.metadata.wasm-pack.profile.release]
+# unless told. `custom` is what wasm-pack calls any profile given with `--profile`.
+[package.metadata.wasm-pack.profile.custom]
 wasm-opt = [
   "-Os",
   "--enable-bulk-memory",
