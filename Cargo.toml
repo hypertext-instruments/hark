@@ -29,7 +29,7 @@ hark-har = { path = "crates/hark-har", version = "=0.1.0" }
 hark-syntax = { path = "crates/hark-syntax", version = "=0.1.0" }
 anstream = "1"
 anyhow = "1"
-base64 = "0.22"
+base64 = "0.23"
 clap = { version = "4", features = ["derive"] }
 encoding_rs = "0.8"
 env_logger = "0.11"
