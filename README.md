@@ -68,6 +68,11 @@ cargo install --locked --path crates/hark-cli
 To use the library, run `cargo add hark-rules`. The crate named `hark` is an unrelated
 project, so `cargo install hark` and `cargo add hark` do not get this one.
 
+## Editor support
+
+[tree-sitter-hark](https://github.com/hypertext-instruments/tree-sitter-hark) highlights and
+folds rule files. Its README has the setup for Neovim and Helix.
+
 ## Build
 
 Debug build:
