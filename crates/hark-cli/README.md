@@ -12,6 +12,7 @@ The `hark` crate is an unrelated project, so `cargo install hark` does not get t
 hark scan rules.hark capture.har     # One JSON object per match
 hark check rules.hark                # Errors and warnings in rules
 hark fmt rules.hark                  # Format in place
+hark lsp                             # Language server, for editors
 ```
 
 A rule names some patterns and states a condition over them:
@@ -30,4 +31,5 @@ marked `redact`, or all of them with `--redact-all`, are reported as hashes.
 
 - [The language](https://github.com/hypertext-instruments/hark/blob/main/docs/spec.md)
 - [Example rules](https://github.com/hypertext-instruments/hark/blob/main/rules/examples.hark)
+- [hark-lsp](https://crates.io/crates/hark-lsp), to set up an editor
 - [hark-rules](https://crates.io/crates/hark-rules), to scan from Rust

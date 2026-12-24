@@ -4,6 +4,7 @@ members = [
   "crates/hark-compiler",
   "crates/hark-engine",
   "crates/hark-har",
+  "crates/hark-lsp",
   "crates/hark-rules",
   "crates/hark-syntax",
   "crates/hark-wasm",
@@ -22,10 +23,11 @@ categories = ["parser-implementations"]
 
 [workspace.dependencies]
 hark = { package = "hark-rules", path = "crates/hark-rules", version = "0.1.0" }
-# The next four can change in any release, so each release uses only its own.
+# The next five can change in any release, so each release uses only its own.
 hark-compiler = { path = "crates/hark-compiler", version = "=0.1.0" }
 hark-engine = { path = "crates/hark-engine", version = "=0.1.0" }
 hark-har = { path = "crates/hark-har", version = "=0.1.0" }
+hark-lsp = { path = "crates/hark-lsp", version = "=0.1.0" }
 hark-syntax = { path = "crates/hark-syntax", version = "=0.1.0" }
 anstream = "1"
 anyhow = "1"
@@ -36,6 +38,8 @@ env_logger = "0.11"
 indexmap = "2"
 js-sys = "0.3"
 log = "0.4"
+lsp-server = "0.10"
+lsp-types = "0.97"
 md-5 = "0.11"
 memchr = "2"
 psl = "2"

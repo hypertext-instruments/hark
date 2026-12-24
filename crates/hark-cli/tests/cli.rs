@@ -209,3 +209,33 @@ fn the_example_rules_are_formatted() {
     let output = hark(&["fmt", "--check", &rules.display().to_string()], "");
     assert!(output.success, "{}", output.stderr);
 }
+
+#[test]
+fn lsp_serves_an_editor() {
+    let messages = [
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#,
+        r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#,
+        r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///a.hark","languageId":"hark","version":1,"text":"rule a { condition: tme > 1s }"}}}"#,
+    ];
+    let end = [
+        r#"{"jsonrpc":"2.0","id":2,"method":"shutdown"}"#,
+        r#"{"jsonrpc":"2.0","method":"exit"}"#,
+    ];
+    let frame = |text: &&str| format!("Content-Length: {}\r\n\r\n{text}", text.len());
+    let start: String = messages.iter().map(frame).collect();
+    let session: String = messages.iter().chain(&end).map(frame).collect();
+
+    let output = hark(&["lsp"], &session);
+    assert!(output.success, "{}", output.stderr);
+    assert!(
+        output
+            .stdout
+            .contains(r#""documentFormattingProvider":true"#)
+    );
+
+    // An editor that goes away without a word is an error, but not before the results.
+    let output = hark(&["lsp"], &start);
+    assert!(!output.success);
+    assert!(output.stdout.contains("unknown name `tme`"));
+    assert!(output.stderr.starts_with("error: "), "{}", output.stderr);
+}

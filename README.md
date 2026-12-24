@@ -19,6 +19,7 @@ rule bearer_token_in_url : secret {
 hark scan rules.hark capture.har     # One JSON object per match
 hark check rules.hark                # Errors and warnings in rules
 hark fmt rules.hark                  # Format in place
+hark lsp                             # Language server, for editors
 ```
 
 To see a match, scan a capture from this repository. Its entries 1 to 4 are three failed
@@ -73,6 +74,9 @@ project, so `cargo install hark` and `cargo add hark` do not get this one.
 [tree-sitter-hark](https://github.com/hypertext-instruments/tree-sitter-hark) highlights and
 folds rule files. Its README has the setup for Neovim and Helix. For Zed, install the
 [zed-hark](https://github.com/hypertext-instruments/zed-hark) extension.
+
+`hark lsp` is a language server. It shows the errors and warnings of `hark check` while you type,
+and formats like `hark fmt`. See [hark-lsp](crates/hark-lsp/README.md) for the setup.
 
 ## Build
 

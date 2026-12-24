@@ -19,6 +19,7 @@ doc = false
 
 [dependencies]
 hark.workspace = true
+hark-lsp.workspace = true
 anstream.workspace = true
 anyhow.workspace = true
 clap.workspace = true
