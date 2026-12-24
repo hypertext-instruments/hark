@@ -4,24 +4,28 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::{fs, io};
 
-use hark::{Compiler, Diagnostic, Severity, SourceMap};
+use hark::{Compiler, Cursor, Diagnostic, Item, ItemKind, Severity, SourceMap};
 use lsp_server::{Connection, ErrorCode, Message, Notification, Request, RequestId, Response};
 use lsp_types::notification::{
     DidChangeTextDocument, DidChangeWatchedFiles, DidCloseTextDocument, DidOpenTextDocument,
     DidSaveTextDocument, Exit, Notification as _, PublishDiagnostics,
 };
-use lsp_types::request::{Formatting, RegisterCapability, Request as _, Shutdown};
+use lsp_types::request::{
+    Completion, Formatting, HoverRequest, RegisterCapability, Request as _, Shutdown,
+};
 use lsp_types::{
+    CompletionItem, CompletionItemKind, CompletionOptions, CompletionParams, CompletionTextEdit,
     DiagnosticSeverity, DidChangeTextDocumentParams, DidChangeWatchedFilesRegistrationOptions,
-    DidCloseTextDocumentParams, DidOpenTextDocumentParams, DocumentFormattingParams,
-    FileSystemWatcher, GlobPattern, InitializeParams, InitializeResult, OneOf,
-    PublishDiagnosticsParams, Range, Registration, RegistrationParams, ServerCapabilities,
-    ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind, TextEdit, Uri,
+    DidCloseTextDocumentParams, DidOpenTextDocumentParams, DocumentFormattingParams, Documentation,
+    FileSystemWatcher, GlobPattern, Hover, HoverContents, HoverParams, HoverProviderCapability,
+    InitializeParams, InitializeResult, MarkupContent, MarkupKind, OneOf, PublishDiagnosticsParams,
+    Range, Registration, RegistrationParams, ServerCapabilities, ServerInfo,
+    TextDocumentPositionParams, TextDocumentSyncCapability, TextDocumentSyncKind, TextEdit, Uri,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::text::{Encoding, difference, position};
+use crate::text::{Encoding, difference, offset, position};
 use crate::{Error, uri};
 
 /// A file that is open in the editor.
@@ -50,6 +54,9 @@ struct Server<'a> {
 
     /// What the editor shows for files that are not open, by path.
     closed: BTreeMap<String, Vec<lsp_types::Diagnostic>>,
+
+    /// For each open document that is checked as a part of another, that other one.
+    wholes: BTreeMap<String, String>,
 }
 
 pub(crate) fn serve(connection: &Connection, compiler: &Compiler) -> Result<(), Error> {
@@ -65,6 +72,11 @@ pub(crate) fn serve(connection: &Connection, compiler: &Compiler) -> Result<(), 
             position_encoding: Some(encoding.kind()),
             text_document_sync: Some(TextDocumentSyncCapability::Kind(TextDocumentSyncKind::FULL)),
             document_formatting_provider: Some(OneOf::Left(true)),
+            hover_provider: Some(HoverProviderCapability::Simple(true)),
+            completion_provider: Some(CompletionOptions {
+                trigger_characters: Some([".", "$", "#", "@"].map(str::to_owned).to_vec()),
+                ..CompletionOptions::default()
+            }),
             ..ServerCapabilities::default()
         },
         server_info: Some(ServerInfo {
@@ -82,6 +94,7 @@ pub(crate) fn serve(connection: &Connection, compiler: &Compiler) -> Result<(), 
         encoding,
         documents: BTreeMap::new(),
         closed: BTreeMap::new(),
+        wholes: BTreeMap::new(),
     };
     let workspace = params.capabilities.workspace.as_ref();
     let watching = workspace.and_then(|workspace| workspace.did_change_watched_files.as_ref());
@@ -160,18 +173,82 @@ impl Server<'_> {
     }
 
     fn answer(&self, request: Request) -> Response {
-        if request.method != Formatting::METHOD {
-            let message = format!("`{}` is not supported", request.method);
-            return Response::new_err(request.id, ErrorCode::MethodNotFound as i32, message);
+        match request.method.as_str() {
+            Formatting::METHOD => reply(request, |params: DocumentFormattingParams| {
+                self.format(&params.text_document.uri)
+            }),
+            Completion::METHOD => reply(request, |params: CompletionParams| {
+                self.complete(&params.text_document_position)
+            }),
+            HoverRequest::METHOD => reply(request, |params: HoverParams| {
+                self.hover(&params.text_document_position_params)
+            }),
+            method => {
+                let message = format!("`{method}` is not supported");
+                Response::new_err(request.id, ErrorCode::MethodNotFound as i32, message)
+            }
         }
-        match serde_json::from_value::<DocumentFormattingParams>(request.params) {
-            Ok(params) => Response::new_ok(request.id, self.format(&params.text_document.uri)),
-            Err(error) => Response::new_err(
-                request.id,
-                ErrorCode::InvalidParams as i32,
-                error.to_string(),
-            ),
-        }
+    }
+
+    fn complete(&self, at: &TextDocumentPositionParams) -> Option<Vec<CompletionItem>> {
+        let (text, found) = self.ask(at, |name, text, cursor| {
+            self.compiler
+                .complete_with(name, text, cursor, |path| self.load(path))
+        })?;
+        let range = self.range(text, found.range.start, found.range.end);
+        let item = |(index, item): (usize, Item)| CompletionItem {
+            kind: Some(completion_kind(item.kind)),
+            // Editors sort by the label if they are not told otherwise.
+            sort_text: Some(format!("{index:04}")),
+            text_edit: Some(CompletionTextEdit::Edit(TextEdit {
+                range,
+                new_text: item.name.clone(),
+            })),
+            detail: (item.kind != ItemKind::Keyword).then(|| {
+                // The list already shows the name.
+                let ty = item.detail.strip_prefix(&item.name);
+                let ty = ty.and_then(|rest| rest.strip_prefix(": "));
+                ty.unwrap_or(&item.detail).to_owned()
+            }),
+            documentation: (!item.doc.is_empty())
+                .then(|| Documentation::MarkupContent(markdown(item.doc))),
+            label: item.name,
+            ..CompletionItem::default()
+        };
+        Some(found.items.into_iter().enumerate().map(item).collect())
+    }
+
+    fn hover(&self, at: &TextDocumentPositionParams) -> Option<Hover> {
+        let (text, found) = self.ask(at, |name, text, cursor| {
+            self.compiler
+                .describe_with(name, text, cursor, |path| self.load(path))
+        })?;
+        let Item { detail, doc, .. } = found.item;
+        let text_of_item = format!("```hark\n{detail}\n```\n\n{doc}");
+        Some(Hover {
+            contents: HoverContents::Markup(markdown(text_of_item.trim_end().to_owned())),
+            range: Some(self.range(text, found.range.start, found.range.end)),
+        })
+    }
+
+    /// Asks about a position in a document. If the document is a part of another, that one
+    /// is asked first, because it may define what this one uses.
+    fn ask<T>(
+        &self,
+        at: &TextDocumentPositionParams,
+        ask: impl Fn(&str, &str, Cursor<'_>) -> Option<T>,
+    ) -> Option<(&str, T)> {
+        let key = key(&at.text_document.uri);
+        let text = self.documents.get(&key)?.text.as_str();
+        let cursor = Cursor {
+            file: &key,
+            offset: offset(text, at.position, self.encoding),
+        };
+        let whole = self.wholes.get(&key);
+        let answer = whole
+            .and_then(|whole| ask(whole, &self.documents.get(whole)?.text, cursor))
+            .or_else(|| ask(&key, text, cursor))?;
+        Some((text, answer))
     }
 
     /// The edits that format a document, or `None` if it has syntax errors, which the
@@ -274,8 +351,13 @@ impl Server<'_> {
         let mut open: BTreeMap<&str, Vec<lsp_types::Diagnostic>> =
             checks.keys().map(|key| (*key, Vec::new())).collect();
         let mut closed: BTreeMap<String, Vec<lsp_types::Diagnostic>> = BTreeMap::new();
+        let mut wholes = BTreeMap::new();
         for (key, check) in &checks {
             if is_part(key, check, &checks) {
+                let whole = checks.iter().find(|(other, its)| {
+                    its.includes.contains(*key) && !is_part(other, its, &checks)
+                });
+                wholes.extend(whole.map(|(whole, _)| ((*key).to_owned(), (*whole).to_owned())));
                 continue;
             }
             for (file, problem) in &check.problems {
@@ -305,16 +387,22 @@ impl Server<'_> {
             }
         }
         self.closed = closed;
+        self.wholes = wholes;
+    }
+
+    /// The text of an included file, as the editor has it if it is open there.
+    fn load(&self, path: &str) -> io::Result<String> {
+        match self.documents.get(path) {
+            Some(document) => Ok(document.text.clone()),
+            None => read_file(path),
+        }
     }
 
     fn compile(&self, key: &str, text: &str) -> Check {
         let includes = RefCell::new(BTreeSet::new());
         let result = self.compiler.compile_with(key, text, |path| {
             includes.borrow_mut().insert(path.to_owned());
-            match self.documents.get(path) {
-                Some(document) => Ok(document.text.clone()),
-                None => read_file(path),
-            }
+            self.load(path)
         });
         let problems = match &result {
             Ok(rules) => self.problems(key, rules.warnings(), rules.sources()),
@@ -382,6 +470,42 @@ fn read_file(path: &str) -> io::Result<String> {
         return Err(io::Error::other("not a file"));
     }
     fs::read_to_string(path)
+}
+
+/// Answers a request, unless its parameters make no sense.
+fn reply<P: DeserializeOwned, T: Serialize>(
+    request: Request,
+    answer: impl FnOnce(P) -> T,
+) -> Response {
+    match serde_json::from_value(request.params) {
+        Ok(params) => Response::new_ok(request.id, answer(params)),
+        Err(error) => {
+            let code = ErrorCode::InvalidParams as i32;
+            Response::new_err(request.id, code, error.to_string())
+        }
+    }
+}
+
+const fn markdown(value: String) -> MarkupContent {
+    MarkupContent {
+        kind: MarkupKind::Markdown,
+        value,
+    }
+}
+
+/// The closest of the kinds that editors have an icon for.
+const fn completion_kind(kind: ItemKind) -> CompletionItemKind {
+    match kind {
+        ItemKind::Field => CompletionItemKind::FIELD,
+        ItemKind::Method => CompletionItemKind::METHOD,
+        ItemKind::Function => CompletionItemKind::FUNCTION,
+        ItemKind::Variable | ItemKind::Set => CompletionItemKind::VARIABLE,
+        ItemKind::Constant | ItemKind::External => CompletionItemKind::CONSTANT,
+        ItemKind::Rule => CompletionItemKind::CLASS,
+        ItemKind::Extension => CompletionItemKind::MODULE,
+        ItemKind::Keyword => CompletionItemKind::KEYWORD,
+        _ => CompletionItemKind::VALUE,
+    }
 }
 
 fn read<T: DeserializeOwned>(notification: Notification) -> Option<T> {

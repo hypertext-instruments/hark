@@ -15,12 +15,14 @@
 //! ```
 
 pub mod ast;
+pub mod cursor;
 pub mod diagnostic;
 pub mod format;
 pub mod lexer;
 mod literal;
 mod parser;
 pub mod span;
+pub mod words;
 
 pub use diagnostic::{Diagnostic, Severity};
-pub use parser::{MAX_NESTING, parse};
+pub use parser::{MAX_NESTING, Partial, parse, parse_partly};

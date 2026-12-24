@@ -6,9 +6,10 @@
 )]
 
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 
-use hark::{Compiler, Har, Limits};
+use hark::{Compiler, Cursor, Har, Limits};
 
 /// A small generator, so that a failure can be repeated.
 struct Random(u64);
@@ -49,6 +50,27 @@ impl Random {
     }
 }
 
+/// Asks about a place as an editor would, and returns whether there was an answer.
+fn ask(text: &str, offset: usize) -> bool {
+    let file = "t.hark";
+    let cursor = Cursor { file, offset };
+    let load = |_: &str| Err(ErrorKind::NotFound.into());
+    let compiler = Compiler::new();
+    let completions = compiler.complete_with(file, text, cursor, load);
+    let description = compiler.describe_with(file, text, cursor, load);
+    for range in [
+        completions.as_ref().map(|found| &found.range),
+        description.as_ref().map(|found| &found.range),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        assert!(range.start <= offset && offset <= range.end);
+        assert!(text.get(range.clone()).is_some());
+    }
+    completions.is_some() || description.is_some()
+}
+
 fn read(path: &str) -> String {
     fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -65,7 +87,7 @@ fn mutated_rules_and_files() {
         ..Limits::default()
     };
     let mut random = Random(0x5eed);
-    let (mut compiled, mut loaded) = (0, 0);
+    let (mut compiled, mut loaded, mut answered) = (0, 0, 0);
     for case in [
         "level1/operators",
         "level1/undefined",
@@ -85,6 +107,11 @@ fn mutated_rules_and_files() {
                 let _ = original.scanner().limits(limits).scan(&har);
             }
             let mutated = random.mutate(&rules);
+            let offset = random.below(mutated.len() + 2);
+            answered += usize::from(ask(&mutated, offset));
+            if let Some(typed) = mutated.get(..offset) {
+                answered += usize::from(ask(typed, offset));
+            }
             match Compiler::new().compile_str("rule.hark", &mutated) {
                 Ok(mutated) => {
                     compiled += 1;
@@ -102,8 +129,8 @@ fn mutated_rules_and_files() {
     }
     // The mutations are small enough that a good share are still valid.
     assert!(
-        compiled > 100 && loaded > 100,
-        "{compiled} compiled, {loaded} loaded"
+        compiled > 100 && loaded > 100 && answered > 1000,
+        "{compiled} compiled, {loaded} loaded, {answered} answered"
     );
 }
 
@@ -127,6 +154,9 @@ fn deep_expressions() {
             // Some of these do not type-check when nested. What matters is that they return.
             let condition = format!("{}{inner}{}", open.repeat(depth), close.repeat(depth));
             let rules = format!("rule r {{ condition: {condition} }}");
+            let innermost = rules.rfind(inner).unwrap();
+            ask(&rules, innermost);
+            ask(&rules[..innermost], innermost);
             if let Ok(rules) = Compiler::new().compile_str("t.hark", &rules) {
                 let _ = rules.scanner().limits(limits).scan(&har);
             }

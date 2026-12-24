@@ -1,5 +1,6 @@
 //! Reads rule files, follows `include`, and gives every file-level name a meaning.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::{fmt, fs, io};
@@ -8,6 +9,7 @@ use hark_syntax::ast::{Const, ExprKind, External, ExternalType, Item, Name, StrL
 use hark_syntax::span::{SourceMap, Span};
 use hark_syntax::{Diagnostic, Severity, ast};
 
+use crate::cursor::{Item as Known, ItemKind, Probe, one_line};
 use crate::pattern::compile_regex;
 use crate::program::{self, Program, Scope};
 use crate::typeck::{Checker, Context};
@@ -189,13 +191,7 @@ impl Compiler {
         canonical: Option<PathBuf>,
         files: Files<'_>,
     ) -> Result<Compiled, Rejected> {
-        let mut resolver = Resolver {
-            compiler: self,
-            files,
-            sources: SourceMap::new(),
-            included: canonical.into_iter().collect(),
-            state: State::default(),
-        };
+        let mut resolver = Resolver::new(self, files, canonical);
         resolver.file(Path::new(name), text, 0);
         let State {
             program,
@@ -215,6 +211,26 @@ impl Compiler {
             warnings: diagnostics,
             sources,
         })
+    }
+}
+
+impl Compiler {
+    /// Checks the rules for the sake of `probe` alone.
+    pub(crate) fn probe(
+        &self,
+        name: &str,
+        text: &str,
+        probe: Probe,
+        load: &dyn Fn(&str) -> io::Result<String>,
+    ) -> Probe {
+        let name = join("", name);
+        let main = Some(PathBuf::from(&name));
+        let mut resolver = Resolver::new(self, Files::Host(load), main);
+        let probe = resolver.state.probe.insert(probe);
+        probe.file = join("", &probe.file);
+        resolver.file(Path::new(&name), text.to_owned(), 0);
+        let probe = resolver.state.probe.take();
+        probe.expect("nothing else takes it")
     }
 }
 
@@ -294,6 +310,10 @@ pub(crate) struct State {
 
     /// For each rule, how long a chain of references it starts.
     pub(crate) reference_depths: Vec<usize>,
+
+    /// What an editor wants to know. With it, only the answer matters: errors are not
+    /// shown, and what they would hide is checked regardless.
+    pub(crate) probe: Option<Probe>,
 }
 
 struct Resolver<'a> {
@@ -304,7 +324,17 @@ struct Resolver<'a> {
     state: State,
 }
 
-impl Resolver<'_> {
+impl<'a> Resolver<'a> {
+    fn new(compiler: &'a Compiler, files: Files<'a>, main: Option<PathBuf>) -> Self {
+        Self {
+            compiler,
+            files,
+            sources: SourceMap::new(),
+            included: main.into_iter().collect(),
+            state: State::default(),
+        }
+    }
+
     fn error(&mut self, span: Span, message: impl Into<String>) {
         self.state
             .diagnostics
@@ -313,11 +343,22 @@ impl Resolver<'_> {
 
     fn file(&mut self, path: &Path, text: String, depth: usize) {
         let id = self.sources.add(path.display().to_string(), text);
-        let file = match hark_syntax::parse(id, self.sources.text(id)) {
-            Ok(file) => file,
-            Err(errors) => {
-                self.state.diagnostics.extend(errors);
-                return;
+        let text = self.sources.text(id);
+        let file = if let Some(probe) = &mut self.state.probe {
+            let (text, cursor) = match probe.enter(id, &path.to_string_lossy(), text) {
+                Some((text, cursor)) => (Cow::Owned(text), Some(cursor)),
+                None => (Cow::Borrowed(text), None),
+            };
+            let partial = hark_syntax::parse_partly(id, &text, cursor);
+            probe.words.extend(partial.words);
+            partial.file
+        } else {
+            match hark_syntax::parse(id, text) {
+                Ok(file) => file,
+                Err(errors) => {
+                    self.state.diagnostics.extend(errors);
+                    return;
+                }
             }
         };
         for item in file.items {
@@ -389,6 +430,19 @@ impl Resolver<'_> {
         }
     }
 
+    /// Notes how a name was defined, for an editor. `rest` ends the definition.
+    fn note(&mut self, name: &Name, kind: ItemKind, keyword: &str, rest: Option<Span>) {
+        let Some(probe) = &mut self.state.probe else {
+            return;
+        };
+        let span = rest.map_or(name.span, |rest| name.span.to(rest));
+        let source = self.sources.text(span.file).get(span.start..span.end);
+        let detail = format!("{keyword} {}", one_line(source.unwrap_or(&name.text)));
+        let known = Known::new(&name.text, kind, detail, "");
+        // Of two definitions, the first is the one that counts.
+        probe.definitions.entry(name.text.clone()).or_insert(known);
+    }
+
     fn checker(&mut self) -> Checker<'_> {
         Checker::new(
             &mut self.state,
@@ -398,6 +452,8 @@ impl Resolver<'_> {
     }
 
     fn constant(&mut self, constant: &Const) {
+        let value = Some(constant.value.span);
+        self.note(&constant.name, ItemKind::Constant, "const", value);
         if let ExprKind::Regex(literal) = &constant.value.kind {
             match compile_regex(literal) {
                 Ok(regex) => {
@@ -438,14 +494,52 @@ impl Resolver<'_> {
             default,
         });
         let index = self.state.program.externals.len() - 1;
+        let default = external.default.as_ref().map(|default| default.span);
+        let keyword = format!("external {}", external.ty);
+        self.note(&external.name, ItemKind::External, &keyword, default);
         self.define(&external.name, Symbol::External(index, ty));
     }
 
     fn rule(&mut self, rule: &ast::Rule) {
         let index = self.state.program.rules.len();
         self.checker().rule(rule);
+        if let Some(probe) = &mut self.state.probe {
+            let known = describe_rule(rule);
+            let name = rule.name.text.clone();
+            probe.definitions.entry(name).or_insert(known);
+        }
         self.define(&rule.name, Symbol::Rule(index, rule.scope));
     }
+}
+
+/// What an editor shows for a rule.
+fn describe_rule(rule: &ast::Rule) -> Known {
+    let mut detail = String::new();
+    for (is_set, word) in [(rule.global, "global "), (rule.private, "private ")] {
+        if is_set {
+            detail.push_str(word);
+        }
+    }
+    detail.push_str("rule ");
+    detail.push_str(&rule.name.text);
+    for (index, tag) in rule.tags.iter().enumerate() {
+        detail.push_str(if index == 0 { " : " } else { " " });
+        detail.push_str(&tag.text);
+    }
+    let description = rule.meta.iter().find_map(|(name, value)| match value {
+        ast::MetaValue::String(text) if name.text == "description" => {
+            Some(String::from_utf8_lossy(&text.value).into_owned())
+        }
+        _ => None,
+    });
+    let doc = match rule.scope {
+        Scope::Entry => description.unwrap_or_default(),
+        scope => {
+            let tests = format!("Tests a whole {scope}.");
+            description.map_or(tests.clone(), |text| format!("{text}\n\n{tests}"))
+        }
+    };
+    Known::new(&rule.name.text, ItemKind::Rule, detail, doc)
 }
 
 #[cfg(test)]

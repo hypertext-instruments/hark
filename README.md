@@ -76,7 +76,8 @@ folds rule files. Its README has the setup for Neovim and Helix. For Zed, instal
 [zed-hark](https://github.com/hypertext-instruments/zed-hark) extension.
 
 `hark lsp` is a language server. It shows the errors and warnings of `hark check` while you type,
-and formats like `hark fmt`. See [hark-lsp](crates/hark-lsp/README.md) for the setup.
+completes names, describes them, and formats like `hark fmt`. See
+[hark-lsp](crates/hark-lsp/README.md) for the setup.
 
 ## Build
 

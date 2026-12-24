@@ -230,153 +230,376 @@ pub struct Field {
 
     /// Where its value comes from.
     pub source: Source,
+
+    /// What it is, in Markdown, for editors.
+    pub doc: &'static str,
 }
 
-const fn stored(name: &'static str, ty: FieldType) -> Field {
+const fn stored(name: &'static str, ty: FieldType, doc: &'static str) -> Field {
     Field {
         name,
         ty,
         source: Source::Stored,
+        doc,
     }
 }
 
-const fn size(name: &'static str) -> Field {
+const fn size(name: &'static str, doc: &'static str) -> Field {
     Field {
         name,
         ty: FieldType::Number,
         source: Source::Size,
+        doc,
     }
 }
 
-const fn derived(name: &'static str, ty: FieldType, derived: Derived) -> Field {
+const fn derived(name: &'static str, ty: FieldType, derived: Derived, doc: &'static str) -> Field {
     Field {
         name,
         ty,
         source: Source::Derived(derived),
+        doc,
     }
 }
 
-const COMMENT: Field = stored("comment", FieldType::String);
-const NAME: Field = stored("name", FieldType::String);
-const VALUE: Field = stored("value", FieldType::String);
+const COMMENT: Field = stored(
+    "comment",
+    FieldType::String,
+    "A note by the tool or a person.",
+);
+const NAME: Field = stored("name", FieldType::String, "The name.");
+const VALUE: Field = stored("value", FieldType::String, "The value.");
 
 const LOG: &[Field] = &[
-    stored("version", FieldType::String),
-    stored("creator", FieldType::Object(ObjectKind::Tool)),
-    stored("browser", FieldType::Object(ObjectKind::Tool)),
-    derived("pages", FieldType::Pages, Derived::LogPages),
-    derived("entries", FieldType::Entries, Derived::LogEntries),
-    COMMENT,
-];
-
-const TOOL: &[Field] = &[NAME, stored("version", FieldType::String), COMMENT];
-
-const PAGE: &[Field] = &[
-    stored("id", FieldType::String),
-    stored("title", FieldType::String),
-    stored("startedDateTime", FieldType::Time),
-    stored("pageTimings", FieldType::Object(ObjectKind::PageTimings)),
-    derived("entries", FieldType::Entries, Derived::PageEntries),
+    stored(
+        "version",
+        FieldType::String,
+        "The version of the HAR format.",
+    ),
+    stored(
+        "creator",
+        FieldType::Object(ObjectKind::Tool),
+        "The tool that wrote the file.",
+    ),
+    stored(
+        "browser",
+        FieldType::Object(ObjectKind::Tool),
+        "The browser that was recorded.",
+    ),
     derived(
-        "document",
-        FieldType::Object(ObjectKind::Entry),
-        Derived::PageDocument,
+        "pages",
+        FieldType::Pages,
+        Derived::LogPages,
+        "Every page of the file.",
+    ),
+    derived(
+        "entries",
+        FieldType::Entries,
+        Derived::LogEntries,
+        "Every entry of the file.",
     ),
     COMMENT,
 ];
 
-const PAGE_TIMINGS: &[Field] = &[size("onContentLoad"), size("onLoad"), COMMENT];
+const TOOL: &[Field] = &[
+    NAME,
+    stored("version", FieldType::String, "The version."),
+    COMMENT,
+];
+
+const PAGE: &[Field] = &[
+    stored(
+        "id",
+        FieldType::String,
+        "What `pageref` of its entries says.",
+    ),
+    stored("title", FieldType::String, "The title of the page."),
+    stored(
+        "startedDateTime",
+        FieldType::Time,
+        "When the page began to load.",
+    ),
+    stored(
+        "pageTimings",
+        FieldType::Object(ObjectKind::PageTimings),
+        "How long the page took to load.",
+    ),
+    derived(
+        "entries",
+        FieldType::Entries,
+        Derived::PageEntries,
+        "The entries of the page.",
+    ),
+    derived(
+        "document",
+        FieldType::Object(ObjectKind::Entry),
+        Derived::PageDocument,
+        "The entry that loaded the page's HTML.",
+    ),
+    COMMENT,
+];
+
+const PAGE_TIMINGS: &[Field] = &[
+    size(
+        "onContentLoad",
+        "Milliseconds from the page's start until its content was loaded.",
+    ),
+    size(
+        "onLoad",
+        "Milliseconds from the page's start until the page was loaded.",
+    ),
+    COMMENT,
+];
 
 const ENTRY: &[Field] = &[
-    derived("index", FieldType::Number, Derived::Index),
-    stored("pageref", FieldType::String),
-    derived("page", FieldType::Object(ObjectKind::Page), Derived::Page),
-    stored("startedDateTime", FieldType::Time),
-    derived("endedDateTime", FieldType::Time, Derived::EndedDateTime),
-    size("time"),
-    stored("request", FieldType::Object(ObjectKind::Request)),
-    stored("response", FieldType::Object(ObjectKind::Response)),
-    stored("cache", FieldType::Object(ObjectKind::Cache)),
-    stored("timings", FieldType::Object(ObjectKind::Timings)),
+    derived(
+        "index",
+        FieldType::Number,
+        Derived::Index,
+        "The entry's position in the file, from 0.",
+    ),
+    stored(
+        "pageref",
+        FieldType::String,
+        "The `id` of the page that the entry belongs to.",
+    ),
+    derived(
+        "page",
+        FieldType::Object(ObjectKind::Page),
+        Derived::Page,
+        "The page that the entry belongs to.",
+    ),
+    stored(
+        "startedDateTime",
+        FieldType::Time,
+        "When the request started.",
+    ),
+    derived(
+        "endedDateTime",
+        FieldType::Time,
+        Derived::EndedDateTime,
+        "When the response ended: `startedDateTime` plus `time`.",
+    ),
+    size("time", "Total elapsed time in milliseconds."),
+    stored(
+        "request",
+        FieldType::Object(ObjectKind::Request),
+        "What was sent.",
+    ),
+    stored(
+        "response",
+        FieldType::Object(ObjectKind::Response),
+        "What came back.",
+    ),
+    stored(
+        "cache",
+        FieldType::Object(ObjectKind::Cache),
+        "The cached copy, before and after the request.",
+    ),
+    stored(
+        "timings",
+        FieldType::Object(ObjectKind::Timings),
+        "How long each phase took.",
+    ),
     Field {
         name: "serverIPAddress",
         ty: FieldType::String,
         source: Source::NonEmpty,
+        doc: "The IP address of the server.",
     },
-    stored("connection", FieldType::String),
-    derived("isThirdParty", FieldType::Bool, Derived::IsThirdParty),
+    stored(
+        "connection",
+        FieldType::String,
+        "The ID of the connection, such as its port.",
+    ),
+    derived(
+        "isThirdParty",
+        FieldType::Bool,
+        Derived::IsThirdParty,
+        "Whether it went to another site than its page. `undefined` without a page.",
+    ),
     COMMENT,
 ];
 
 const REQUEST: &[Field] = &[
-    stored("method", FieldType::String),
-    stored("url", FieldType::Url),
-    stored("httpVersion", FieldType::String),
-    stored("headers", FieldType::Named(NamedKind::Headers)),
-    stored("cookies", FieldType::Named(NamedKind::Cookies)),
-    stored("queryString", FieldType::Named(NamedKind::Query)),
-    stored("postData", FieldType::Object(ObjectKind::PostData)),
-    size("headersSize"),
-    size("bodySize"),
-    derived("mime", FieldType::String, Derived::RequestMime),
-    derived("body", FieldType::Body, Derived::RequestBody),
+    stored("method", FieldType::String, "The method, such as `GET`."),
+    stored(
+        "url",
+        FieldType::Url,
+        "The URL. Works as a string, and has parts such as `.host`.",
+    ),
+    stored("httpVersion", FieldType::String, "The version of HTTP."),
+    stored(
+        "headers",
+        FieldType::Named(NamedKind::Headers),
+        "The headers. Names ignore case.",
+    ),
+    stored(
+        "cookies",
+        FieldType::Named(NamedKind::Cookies),
+        "The cookies sent.",
+    ),
+    stored(
+        "queryString",
+        FieldType::Named(NamedKind::Query),
+        "The parameters in the URL.",
+    ),
+    stored(
+        "postData",
+        FieldType::Object(ObjectKind::PostData),
+        "The body, as it is stored.",
+    ),
+    size("headersSize", "Bytes in the headers."),
+    size("bodySize", "Bytes in the body."),
+    derived(
+        "mime",
+        FieldType::String,
+        Derived::RequestMime,
+        "The body's MIME type, in lower case and without parameters.",
+    ),
+    derived(
+        "body",
+        FieldType::Body,
+        Derived::RequestBody,
+        "The body. Works as a string, and has `.json` and `.form`.",
+    ),
     COMMENT,
 ];
 
 const POST_DATA: &[Field] = &[
-    stored("mimeType", FieldType::String),
-    stored("text", FieldType::String),
-    stored("params", FieldType::Named(NamedKind::Params)),
+    stored(
+        "mimeType",
+        FieldType::String,
+        "The MIME type, as it is stored.",
+    ),
+    stored("text", FieldType::String, "The body, as it is stored."),
+    stored(
+        "params",
+        FieldType::Named(NamedKind::Params),
+        "The parameters of a form.",
+    ),
     COMMENT,
 ];
 
 const RESPONSE: &[Field] = &[
-    stored("status", FieldType::Number),
-    stored("statusText", FieldType::String),
-    stored("httpVersion", FieldType::String),
-    stored("headers", FieldType::Named(NamedKind::Headers)),
-    stored("cookies", FieldType::Named(NamedKind::Cookies)),
-    stored("redirectURL", FieldType::Url),
-    size("headersSize"),
-    size("bodySize"),
-    stored("content", FieldType::Object(ObjectKind::Content)),
-    derived("mime", FieldType::String, Derived::ResponseMime),
-    derived("body", FieldType::Body, Derived::ResponseBody),
+    stored(
+        "status",
+        FieldType::Number,
+        "The status code, such as `404`.",
+    ),
+    stored(
+        "statusText",
+        FieldType::String,
+        "The text after the status code.",
+    ),
+    stored("httpVersion", FieldType::String, "The version of HTTP."),
+    stored(
+        "headers",
+        FieldType::Named(NamedKind::Headers),
+        "The headers. Names ignore case.",
+    ),
+    stored(
+        "cookies",
+        FieldType::Named(NamedKind::Cookies),
+        "The cookies set.",
+    ),
+    stored(
+        "redirectURL",
+        FieldType::Url,
+        "Where a redirect leads. Works as a string, and has parts such as `.host`.",
+    ),
+    size("headersSize", "Bytes in the headers."),
+    size("bodySize", "Bytes in the body on the wire."),
+    stored(
+        "content",
+        FieldType::Object(ObjectKind::Content),
+        "The body, as it is stored.",
+    ),
+    derived(
+        "mime",
+        FieldType::String,
+        Derived::ResponseMime,
+        "The body's MIME type, in lower case and without parameters.",
+    ),
+    derived(
+        "body",
+        FieldType::Body,
+        Derived::ResponseBody,
+        "The decoded body. Works as a string, and has `.json` and `.form`.",
+    ),
     COMMENT,
 ];
 
 const CONTENT: &[Field] = &[
-    size("size"),
+    size("size", "Bytes in the body after decompression."),
     // Not a `size`: a body that grew under compression saved a negative number of bytes.
-    stored("compression", FieldType::Number),
-    stored("mimeType", FieldType::String),
-    stored("encoding", FieldType::String),
-    stored("text", FieldType::String),
+    stored(
+        "compression",
+        FieldType::Number,
+        "Bytes that compression saved.",
+    ),
+    stored(
+        "mimeType",
+        FieldType::String,
+        "The MIME type, as it is stored.",
+    ),
+    stored(
+        "encoding",
+        FieldType::String,
+        "How `text` is encoded, such as `base64`.",
+    ),
+    stored(
+        "text",
+        FieldType::String,
+        "The body, as it is stored. `response.body` is decoded.",
+    ),
     COMMENT,
 ];
 
 const CACHE: &[Field] = &[
-    stored("beforeRequest", FieldType::Object(ObjectKind::CacheState)),
-    stored("afterRequest", FieldType::Object(ObjectKind::CacheState)),
+    stored(
+        "beforeRequest",
+        FieldType::Object(ObjectKind::CacheState),
+        "The cached copy before the request.",
+    ),
+    stored(
+        "afterRequest",
+        FieldType::Object(ObjectKind::CacheState),
+        "The cached copy after the request.",
+    ),
     COMMENT,
 ];
 
 const CACHE_STATE: &[Field] = &[
-    stored("expires", FieldType::Time),
-    stored("lastAccess", FieldType::Time),
-    stored("eTag", FieldType::String),
-    stored("hitCount", FieldType::Number),
+    stored("expires", FieldType::Time, "When the copy expires."),
+    stored(
+        "lastAccess",
+        FieldType::Time,
+        "When the copy was last used.",
+    ),
+    stored("eTag", FieldType::String, "The copy's `ETag`."),
+    stored(
+        "hitCount",
+        FieldType::Number,
+        "How often the copy was used.",
+    ),
     COMMENT,
 ];
 
 const TIMINGS: &[Field] = &[
-    size("blocked"),
-    size("dns"),
-    size("connect"),
-    size("ssl"),
-    size("send"),
-    size("wait"),
-    size("receive"),
+    size("blocked", "Milliseconds waiting for a connection."),
+    size("dns", "Milliseconds looking up the host name."),
+    size(
+        "connect",
+        "Milliseconds opening the connection, with `ssl`.",
+    ),
+    size(
+        "ssl",
+        "Milliseconds in the TLS handshake. `connect` includes them.",
+    ),
+    size("send", "Milliseconds sending the request."),
+    size("wait", "Milliseconds waiting for the first byte."),
+    size("receive", "Milliseconds reading the response."),
     COMMENT,
 ];
 
@@ -385,26 +608,54 @@ const NAME_VALUE: &[Field] = &[NAME, VALUE, COMMENT];
 const COOKIE: &[Field] = &[
     NAME,
     VALUE,
-    stored("path", FieldType::String),
-    stored("domain", FieldType::String),
-    stored("expires", FieldType::Time),
-    stored("httpOnly", FieldType::Bool),
-    stored("secure", FieldType::Bool),
+    stored(
+        "path",
+        FieldType::String,
+        "The path that the cookie is for.",
+    ),
+    stored(
+        "domain",
+        FieldType::String,
+        "The domain that the cookie is for.",
+    ),
+    stored("expires", FieldType::Time, "When the cookie expires."),
+    stored(
+        "httpOnly",
+        FieldType::Bool,
+        "Whether scripts cannot read the cookie. Often missing, so test `c.httpOnly ?? false`.",
+    ),
+    stored(
+        "secure",
+        FieldType::Bool,
+        "Whether the cookie is only sent over HTTPS. Often missing, so test `c.secure ?? false`.",
+    ),
     COMMENT,
 ];
 
 const PARAM: &[Field] = &[
     NAME,
     VALUE,
-    stored("fileName", FieldType::String),
-    stored("contentType", FieldType::String),
+    stored(
+        "fileName",
+        FieldType::String,
+        "The name of an uploaded file.",
+    ),
+    stored(
+        "contentType",
+        FieldType::String,
+        "The MIME type of an uploaded file.",
+    ),
     COMMENT,
 ];
 
 const JWT: &[Field] = &[
-    stored("header", FieldType::Dynamic),
-    stored("payload", FieldType::Dynamic),
-    stored("signature", FieldType::String),
+    stored("header", FieldType::Dynamic, "The header, as JSON."),
+    stored("payload", FieldType::Dynamic, "The claims, as JSON."),
+    stored(
+        "signature",
+        FieldType::String,
+        "The signature, still encoded. It is **not** verified.",
+    ),
 ];
 
 /// The fields of a kind of object.
@@ -464,21 +715,90 @@ pub enum UrlPart {
     Decoded,
 }
 
+/// A part of a value: its name, what it is, its type, and a description like
+/// [`Field::doc`].
+pub type Part<P> = (&'static str, P, FieldType, &'static str);
+
 /// The parts of a URL, by name.
-pub const URL_PARTS: &[(&str, UrlPart, FieldType)] = &[
-    ("scheme", UrlPart::Scheme, FieldType::String),
-    ("userinfo", UrlPart::Userinfo, FieldType::String),
-    ("host", UrlPart::Host, FieldType::String),
-    ("site", UrlPart::Site, FieldType::String),
-    ("port", UrlPart::Port, FieldType::Number),
-    ("origin", UrlPart::Origin, FieldType::String),
-    ("path", UrlPart::Path, FieldType::String),
-    ("segments", UrlPart::Segments, FieldType::Strings),
-    ("filename", UrlPart::Filename, FieldType::String),
-    ("ext", UrlPart::Ext, FieldType::String),
-    ("query", UrlPart::Query, FieldType::String),
-    ("fragment", UrlPart::Fragment, FieldType::String),
-    ("decoded", UrlPart::Decoded, FieldType::String),
+pub const URL_PARTS: &[Part<UrlPart>] = &[
+    (
+        "scheme",
+        UrlPart::Scheme,
+        FieldType::String,
+        "The scheme, such as `https`.",
+    ),
+    (
+        "userinfo",
+        UrlPart::Userinfo,
+        FieldType::String,
+        "The user name and password, or empty.",
+    ),
+    (
+        "host",
+        UrlPart::Host,
+        FieldType::String,
+        "The host, in lower case and without a trailing dot.",
+    ),
+    (
+        "site",
+        UrlPart::Site,
+        FieldType::String,
+        "The registrable domain: `shop.example` for `api.shop.example`.",
+    ),
+    (
+        "port",
+        UrlPart::Port,
+        FieldType::Number,
+        "The port, or the scheme's default.",
+    ),
+    (
+        "origin",
+        UrlPart::Origin,
+        FieldType::String,
+        "The scheme, host and port.",
+    ),
+    (
+        "path",
+        UrlPart::Path,
+        FieldType::String,
+        "The path, such as `/v1/app.js`.",
+    ),
+    (
+        "segments",
+        UrlPart::Segments,
+        FieldType::Strings,
+        "The parts of the path between slashes.",
+    ),
+    (
+        "filename",
+        UrlPart::Filename,
+        FieldType::String,
+        "The last part of the path.",
+    ),
+    (
+        "ext",
+        UrlPart::Ext,
+        FieldType::String,
+        "The extension of the file name, in lower case and without a dot.",
+    ),
+    (
+        "query",
+        UrlPart::Query,
+        FieldType::String,
+        "The query string, without `?`.",
+    ),
+    (
+        "fragment",
+        UrlPart::Fragment,
+        FieldType::String,
+        "What follows `#`.",
+    ),
+    (
+        "decoded",
+        UrlPart::Decoded,
+        FieldType::String,
+        "The whole URL, percent-decoded once.",
+    ),
 ];
 
 /// A part of a time.
@@ -498,11 +818,31 @@ pub enum TimePart {
 }
 
 /// The parts of a time, by name.
-pub const TIME_PARTS: &[(&str, TimePart, FieldType)] = &[
-    ("epoch", TimePart::Epoch, FieldType::Number),
-    ("hour", TimePart::Hour, FieldType::Number),
-    ("weekday", TimePart::Weekday, FieldType::Number),
-    ("date", TimePart::Date, FieldType::String),
+pub const TIME_PARTS: &[Part<TimePart>] = &[
+    (
+        "epoch",
+        TimePart::Epoch,
+        FieldType::Number,
+        "Milliseconds since 1970.",
+    ),
+    (
+        "hour",
+        TimePart::Hour,
+        FieldType::Number,
+        "The hour, 0 to 23, in the timestamp's own offset.",
+    ),
+    (
+        "weekday",
+        TimePart::Weekday,
+        FieldType::Number,
+        "1 for Monday to 7 for Sunday.",
+    ),
+    (
+        "date",
+        TimePart::Date,
+        FieldType::String,
+        "The date, such as `2026-03-01`.",
+    ),
 ];
 
 /// A structured view of a body.
@@ -516,7 +856,72 @@ pub enum BodyPart {
 }
 
 /// The structured views of a body, by name.
-pub const BODY_PARTS: &[(&str, BodyPart, FieldType)] = &[
-    ("json", BodyPart::Json, FieldType::Dynamic),
-    ("form", BodyPart::Form, FieldType::Named(NamedKind::Params)),
+pub const BODY_PARTS: &[Part<BodyPart>] = &[
+    (
+        "json",
+        BodyPart::Json,
+        FieldType::Dynamic,
+        "The body as JSON, or `undefined` if it is not.",
+    ),
+    (
+        "form",
+        BodyPart::Form,
+        FieldType::Named(NamedKind::Params),
+        "The body as a form, looked up like `queryString`.",
+    ),
+];
+
+/// Some fields that Chrome adds, for editors to suggest: the object, the name, and a
+/// description like [`Field::doc`].
+pub const VENDOR_FIELDS: &[(ObjectKind, &str, &str)] = &[
+    (
+        ObjectKind::Entry,
+        "_resourceType",
+        "Chrome: the type of the resource, such as `script`.",
+    ),
+    (
+        ObjectKind::Entry,
+        "_initiator",
+        "Chrome: what made the request, with `type`, `url`, `lineNumber` and `stack`.",
+    ),
+    (
+        ObjectKind::Entry,
+        "_priority",
+        "Chrome: the priority, such as `High`.",
+    ),
+    (
+        ObjectKind::Entry,
+        "_fromCache",
+        "Chrome: `memory` or `disk`, if it came from a cache.",
+    ),
+    (
+        ObjectKind::Entry,
+        "_connectionId",
+        "Chrome: the ID of the connection.",
+    ),
+    (
+        ObjectKind::Entry,
+        "_webSocketMessages",
+        "The WebSocket messages, each with `type`, `time`, `opcode` and `data`.",
+    ),
+    (
+        ObjectKind::Response,
+        "_transferSize",
+        "Chrome: bytes transferred.",
+    ),
+    (
+        ObjectKind::Response,
+        "_error",
+        "Chrome: why the request failed.",
+    ),
+    (
+        ObjectKind::Response,
+        "_fetchedViaServiceWorker",
+        "Chrome: whether a service worker answered.",
+    ),
+    (
+        ObjectKind::Timings,
+        "_blocked_queueing",
+        "Chrome: milliseconds spent in a queue.",
+    ),
 ];

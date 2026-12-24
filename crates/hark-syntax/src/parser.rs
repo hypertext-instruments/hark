@@ -3,13 +3,15 @@
 //! Written by hand because `{` and `in` change meaning with context, and because it can
 //! say what it expected.
 
+use std::cell::RefCell;
+
 use crate::ast::{
     ArithOp, CompareOp, Const, Expr, ExprKind, External, ExternalType, File, Item, MetaValue,
     Modifier, Name, Number, Path, Pattern, PatternKind, PatternSet, PatternSetItem, Quantifier,
     Rule, Scope, Select, Source, Step, StrLit,
 };
 use crate::diagnostic::Diagnostic;
-use crate::lexer::{Token, TokenKind, is_reserved, tokenize};
+use crate::lexer::{Token, TokenKind, is_reserved, tokenize, tokenize_leniently};
 use crate::literal;
 use crate::span::{FileId, Span};
 
@@ -20,6 +22,33 @@ pub const MAX_NESTING: usize = 64;
 /// The largest number of errors reported for one file.
 const MAX_ERRORS: usize = 20;
 
+/// The words that can follow a pattern.
+const MODIFIERS: &[&str] = &[
+    "nocase",
+    "fullword",
+    "wide",
+    "ascii",
+    "xor",
+    "base64",
+    "base64url",
+    "urlenc",
+    "hexenc",
+    "private",
+    "redact",
+];
+
+/// The comparison operators that are words. `in` is not one, since what follows it differs.
+const COMPARISONS: &[&str] = &[
+    "matches",
+    "contains",
+    "icontains",
+    "startswith",
+    "istartswith",
+    "endswith",
+    "iendswith",
+    "iequals",
+];
+
 /// Parses a rule file.
 ///
 /// # Errors
@@ -28,12 +57,7 @@ const MAX_ERRORS: usize = 20;
 /// or declaration.
 pub fn parse(file: FileId, src: &str) -> Result<File, Vec<Diagnostic>> {
     let tokens = tokenize(file, src).map_err(|error| vec![error])?;
-    let mut parser = Parser {
-        src,
-        tokens,
-        pos: 0,
-        depth: 0,
-    };
+    let mut parser = Parser::new(src, tokens);
     let mut items = Vec::new();
     let mut errors = Vec::new();
     while parser.kind() != TokenKind::Eof && errors.len() < MAX_ERRORS {
@@ -52,6 +76,56 @@ pub fn parse(file: FileId, src: &str) -> Result<File, Vec<Diagnostic>> {
     }
 }
 
+/// What [`parse_partly`] found.
+#[derive(Debug, Clone, Default)]
+pub struct Partial {
+    /// The items that could be parsed.
+    pub file: File,
+
+    /// The reserved words that could stand where the cursor is.
+    pub words: Vec<&'static str>,
+}
+
+/// Parses what it can of a file that is being written, for an editor.
+///
+/// `cursor` is where the token of interest starts. An item with an error behind that token
+/// is parsed up to it, as if everything left open were closed there. Other items with errors
+/// are left out.
+#[must_use]
+pub fn parse_partly(file: FileId, src: &str, cursor: Option<usize>) -> Partial {
+    let mut parser = Parser::new(src, tokenize_leniently(file, src));
+    parser.cursor = cursor;
+    let mut items = Vec::new();
+    while parser.kind() != TokenKind::Eof {
+        let start = parser.pos;
+        if let Ok(item) = parser.item() {
+            items.push(item);
+            continue;
+        }
+        // The error may be that the next item starts too early.
+        if parser.pos == start || !parser.at_item() {
+            parser.recover();
+        }
+        let failed = &parser.tokens[start..parser.pos];
+        let at = failed
+            .iter()
+            .position(|token| Some(token.span.start) == cursor);
+        if let Some(at) = at {
+            parser.end_after(start + at);
+            parser.pos = start;
+            items.extend(parser.item());
+            break;
+        }
+    }
+    let mut words = parser.words.into_inner();
+    words.sort_unstable();
+    words.dedup();
+    Partial {
+        file: File { items },
+        words,
+    }
+}
+
 type Parsed<T> = Result<T, Diagnostic>;
 
 struct Parser<'a> {
@@ -59,9 +133,42 @@ struct Parser<'a> {
     tokens: Vec<Token>,
     pos: usize,
     depth: usize,
+
+    /// Where the token starts that an editor asks about.
+    cursor: Option<usize>,
+
+    /// The reserved words that the parser looked for at that token.
+    words: RefCell<Vec<&'static str>>,
+
+    /// Whether the text was cut off, so that whatever is missing at its end is no error.
+    cut_off: bool,
 }
 
 impl<'a> Parser<'a> {
+    const fn new(src: &'a str, tokens: Vec<Token>) -> Self {
+        Self {
+            src,
+            tokens,
+            pos: 0,
+            depth: 0,
+            cursor: None,
+            words: RefCell::new(Vec::new()),
+            cut_off: false,
+        }
+    }
+
+    /// Drops every token after the one at `last`.
+    fn end_after(&mut self, last: usize) {
+        self.tokens.truncate(last + 1);
+        let end = self.tokens[last].span;
+        self.tokens.push(Token {
+            kind: TokenKind::Eof,
+            span: Span::new(end.file, end.end, end.end),
+        });
+        self.cut_off = true;
+        self.depth = 0;
+    }
+
     // Token access.
 
     fn token_at(&self, ahead: usize) -> Token {
@@ -97,13 +204,35 @@ impl<'a> Parser<'a> {
         token
     }
 
-    fn at_word(&self, word: &str) -> bool {
+    fn at_word(&self, word: &'static str) -> bool {
         self.word_at(0, word)
     }
 
-    fn word_at(&self, ahead: usize, word: &str) -> bool {
+    fn word_at(&self, ahead: usize, word: &'static str) -> bool {
         let token = self.token_at(ahead);
+        self.offer(token, &[word]);
         token.kind == TokenKind::Name && self.text_of(token) == word
+    }
+
+    /// Like [`Self::at_word`], for a word that is no suggestion.
+    fn is_word(&self, word: &str) -> bool {
+        self.kind() == TokenKind::Name && self.text() == word
+    }
+
+    /// Notes that any of `words` could stand in place of `token`.
+    fn offer(&self, token: Token, words: &[&'static str]) {
+        if self.cursor == Some(token.span.start) && token.kind == TokenKind::Name {
+            self.words.borrow_mut().extend(words);
+        }
+    }
+
+    fn at_cut(&self) -> bool {
+        self.cut_off && self.kind() == TokenKind::Eof
+    }
+
+    /// Whether `kind` is next, or would be if the text went on.
+    fn closes_with(&self, kind: TokenKind) -> bool {
+        self.kind() == kind || self.at_cut()
     }
 
     fn eat(&mut self, kind: TokenKind) -> bool {
@@ -114,7 +243,7 @@ impl<'a> Parser<'a> {
         found
     }
 
-    fn eat_word(&mut self, word: &str) -> bool {
+    fn eat_word(&mut self, word: &'static str) -> bool {
         let found = self.at_word(word);
         if found {
             self.bump();
@@ -132,29 +261,32 @@ impl<'a> Parser<'a> {
     }
 
     fn expect(&mut self, kind: TokenKind, what: &str) -> Parsed<Token> {
-        if self.kind() == kind {
+        if self.closes_with(kind) {
             Ok(self.bump())
         } else {
             Err(self.expected(what))
         }
     }
 
-    fn expect_word(&mut self, word: &str) -> Parsed<Token> {
-        if self.at_word(word) {
+    fn expect_word(&mut self, word: &'static str) -> Parsed<Token> {
+        if self.at_word(word) || self.at_cut() {
             Ok(self.bump())
         } else {
             Err(self.expected(&format!("`{word}`")))
         }
     }
 
+    fn at_item(&self) -> bool {
+        ["rule", "const", "external", "include", "import"]
+            .iter()
+            .any(|word| self.is_word(word))
+    }
+
     /// Skips to what looks like the start of the next item.
     fn recover(&mut self) {
         loop {
             self.bump();
-            let starts_item = ["rule", "const", "external", "include", "import"]
-                .iter()
-                .any(|word| self.at_word(word));
-            if self.kind() == TokenKind::Eof || starts_item {
+            if self.kind() == TokenKind::Eof || self.at_item() {
                 return;
             }
         }
@@ -178,7 +310,7 @@ impl<'a> Parser<'a> {
     /// A name being defined, which cannot be a reserved word.
     fn name(&mut self, what: &str) -> Parsed<Name> {
         let token = self.token();
-        if token.kind != TokenKind::Name {
+        if token.kind != TokenKind::Name && !self.at_cut() {
             return Err(self.expected(what));
         }
         let text = self.text();
@@ -205,6 +337,9 @@ impl<'a> Parser<'a> {
     }
 
     fn string(&mut self, what: &str) -> Parsed<StrLit> {
+        if self.at_cut() {
+            return Err(self.expected(what));
+        }
         let token = self.expect(TokenKind::Str, what)?;
         Ok(StrLit {
             value: literal::string(self.text_of(token), token.span)?,
@@ -213,6 +348,9 @@ impl<'a> Parser<'a> {
     }
 
     fn number(&mut self, what: &str) -> Parsed<Number> {
+        if self.at_cut() {
+            return Err(self.expected(what));
+        }
         let token = self.expect(TokenKind::Number, what)?;
         literal::number(self.text_of(token), token.span)
     }
@@ -245,6 +383,7 @@ impl<'a> Parser<'a> {
     }
 
     fn external(&mut self) -> Parsed<External> {
+        self.offer(self.token(), &["string", "number", "bool", "list"]);
         let ty = match self.text() {
             "string" => ExternalType::String,
             "number" => ExternalType::Number,
@@ -305,11 +444,11 @@ impl<'a> Parser<'a> {
         } else {
             Vec::new()
         };
-        if !self.section("condition")? {
+        if !self.section("condition")? && !self.at_cut() {
             return Err(self.section_error());
         }
         let condition = self.expr()?;
-        if self.kind() != TokenKind::RBrace {
+        if !self.closes_with(TokenKind::RBrace) {
             return Err(self.after_expr("`}`"));
         }
         self.bump();
@@ -327,7 +466,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Consumes a section header if it is next.
-    fn section(&mut self, word: &str) -> Parsed<bool> {
+    fn section(&mut self, word: &'static str) -> Parsed<bool> {
         if !self.eat_word(word) {
             return Ok(false);
         }
@@ -336,14 +475,14 @@ impl<'a> Parser<'a> {
     }
 
     fn section_error(&self) -> Diagnostic {
-        if self.at_word("strings") {
+        if self.is_word("strings") {
             return self
                 .expected("a section")
                 .with_help("HARK calls this section `patterns`");
         }
         let misplaced = ["meta", "scope", "patterns", "select"]
             .iter()
-            .any(|word| self.at_word(word));
+            .any(|word| self.is_word(word));
         let error = self.expected("`condition:`");
         if misplaced {
             error.with_help("sections go in the order meta, scope, patterns, select, condition")
@@ -379,6 +518,7 @@ impl<'a> Parser<'a> {
     }
 
     fn scope(&mut self) -> Parsed<Scope> {
+        self.offer(self.token(), &["entry", "page", "log"]);
         let scope = match self.text() {
             "entry" => Scope::Entry,
             "page" => Scope::Page,
@@ -446,10 +586,9 @@ impl<'a> Parser<'a> {
                 targets,
             });
             if self.kind() != TokenKind::PatternId {
-                if ["select", "condition"]
-                    .iter()
-                    .any(|word| self.at_word(word))
-                {
+                // Both are looked for, so that both are suggested.
+                let ended = self.at_word("select") | self.at_word("condition");
+                if ended || self.at_cut() {
                     return Ok(patterns);
                 }
                 return Err(self.expected("a modifier, `in`, another pattern or the next section"));
@@ -462,6 +601,7 @@ impl<'a> Parser<'a> {
         if token.kind != TokenKind::Name {
             return Ok(None);
         }
+        self.offer(token, MODIFIERS);
         let modifier = match self.text() {
             "nocase" => Modifier::Nocase,
             "fullword" => Modifier::Fullword,
@@ -517,7 +657,7 @@ impl<'a> Parser<'a> {
 
     fn chain(
         &mut self,
-        word: &str,
+        word: &'static str,
         operand: fn(&mut Self) -> Parsed<Expr>,
         build: fn(Vec<Expr>) -> ExprKind,
     ) -> Parsed<Expr> {
@@ -579,6 +719,7 @@ impl<'a> Parser<'a> {
     fn comparison(&mut self) -> Parsed<Expr> {
         let left = self.sum()?;
         let start = left.span;
+        self.offer(self.token(), COMPARISONS);
         let kind = if let Some(op) = self.compare_op() {
             self.bump();
             let right = self.sum()?;
@@ -588,7 +729,7 @@ impl<'a> Parser<'a> {
         } else {
             return Ok(left);
         };
-        if self.compare_op().is_some() || self.at_word("in") {
+        if self.compare_op().is_some() || self.is_word("in") {
             return Err(
                 Diagnostic::error(self.token().span, "comparisons cannot be chained")
                     .with_help("join two comparisons with `and`"),
@@ -705,7 +846,7 @@ impl<'a> Parser<'a> {
     fn group(&mut self) -> Parsed<Expr> {
         let start = self.bump().span;
         let mut inner = self.expr()?;
-        if self.kind() != TokenKind::RParen {
+        if !self.closes_with(TokenKind::RParen) {
             return Err(self.after_expr("`)`"));
         }
         self.bump();
@@ -733,6 +874,7 @@ impl<'a> Parser<'a> {
                     .expected("an expression")
                     .with_help("a wildcard belongs in a set, such as `any of ($a*)`"));
             }
+            _ if self.at_cut() => ExprKind::Bool(false),
             _ => return Err(self.expected("an expression")),
         };
         Ok(self.finish(token.span, kind))
@@ -774,6 +916,10 @@ impl<'a> Parser<'a> {
     /// An expression that starts with a name or a reserved word.
     fn word(&mut self) -> Parsed<Expr> {
         let token = self.token();
+        self.offer(
+            token,
+            &["true", "false", "any", "all", "none", "for", "with"],
+        );
         match self.text() {
             "true" | "false" => {
                 self.bump();
@@ -866,6 +1012,7 @@ impl<'a> Parser<'a> {
                 Number::Float(_) => Err(Diagnostic::error(token.span, "expected a whole number")),
             };
         }
+        self.offer(self.token(), &["any", "all", "none"]);
         let quantifier = match self.text() {
             "any" => Quantifier::Any,
             "all" => Quantifier::All,
@@ -948,7 +1095,7 @@ impl<'a> Parser<'a> {
         self.expect(TokenKind::Colon, "`:`")?;
         self.expect(TokenKind::LParen, "`(`")?;
         let body = self.expr()?;
-        if self.kind() != TokenKind::RParen {
+        if !self.closes_with(TokenKind::RParen) {
             return Err(self.after_expr("`)`"));
         }
         self.bump();
@@ -993,7 +1140,7 @@ impl<'a> Parser<'a> {
         // These three are both reserved words and the names of built-in values.
         let builtin = ["entry", "page", "log"]
             .iter()
-            .any(|word| self.at_word(word));
+            .any(|word| self.is_word(word));
         let head = if builtin {
             let token = self.bump();
             Name {
@@ -1168,5 +1315,125 @@ mod tests {
         let src = "rule a { strings: $a = \"x\" condition: $a }";
         let errors = parse(FileId(0), src).unwrap_err();
         assert!(errors[0].help.as_ref().unwrap().contains("patterns"));
+    }
+
+    /// Parses `src` with the cursor at the `|`, where it puts a name.
+    fn partial(src: &str) -> Partial {
+        let cursor = src.find('|').unwrap();
+        parse_partly(FileId(0), &src.replace('|', "x_"), Some(cursor))
+    }
+
+    #[test]
+    fn unfinished_rules_are_parsed_up_to_the_cursor() {
+        for src in [
+            "rule a { condition: |",
+            "rule a { condition: request.|\nrule b { condition: true }",
+            "rule a { condition: for any c in response.cookies : ( c.|",
+            "rule a { condition: for any c in | }",
+            "rule a { condition: with t = jwt(|",
+            "rule a { condition: with t = 1 : ( in_domain(t, [| }",
+            "rule a { condition: [e.| for e in entries]",
+            "rule a { condition: x in (1..| }",
+            "rule a { condition: x[| }",
+            "rule a { condition: not | }",
+            "rule a { condition: | request.method == \"GET\" }",
+            "rule a { patterns: $a = \"b\" in | }",
+            "rule a { patterns: $a = \"b\" in request.url, | condition: $a }",
+            "rule a { scope: log select: s = | }",
+            "rule a { scope: log select: s = | condition: true }",
+            "const A = |",
+            "external list A = [|",
+            "rule broken { rule a { condition: | }",
+            "rule broken { condition: \"abc\n } rule a { condition: | }",
+            "rule a { condition: | } rule broken { condition: \"abc\n }",
+        ] {
+            let items = partial(src).file.items;
+            assert!(!items.is_empty(), "{src}");
+        }
+    }
+
+    #[test]
+    fn words_that_fit_at_the_cursor_are_found() {
+        for (src, some, none) in [
+            (
+                "|",
+                vec!["rule", "private", "const"],
+                vec!["condition", "and"],
+            ),
+            ("private |", vec!["rule", "global"], vec!["const"]),
+            ("external |", vec!["string", "list"], vec!["rule"]),
+            (
+                "rule a { |",
+                vec!["meta", "scope", "condition"],
+                vec!["rule", "and"],
+            ),
+            (
+                "rule a { scope: |",
+                vec!["entry", "page", "log"],
+                vec!["condition"],
+            ),
+            (
+                "rule a { scope: log | }",
+                vec!["patterns", "select"],
+                vec!["meta", "scope"],
+            ),
+            (
+                "rule a { patterns: $a = \"b\" | condition: $a }",
+                vec!["nocase", "xor", "redact", "in", "condition"],
+                vec!["and", "meta"],
+            ),
+            (
+                "rule a { condition: | }",
+                vec!["not", "defined", "for", "any", "with", "true"],
+                vec!["and", "matches", "page"],
+            ),
+            (
+                "rule a { condition: request.method | }",
+                vec!["matches", "iequals", "in", "and", "or"],
+                vec!["not", "for"],
+            ),
+            (
+                "rule a { condition: a == b | }",
+                vec!["and", "or"],
+                vec!["in", "matches"],
+            ),
+            (
+                "rule a { condition: $a | }",
+                vec!["in", "at", "and"],
+                vec!["not"],
+            ),
+            ("rule a { condition: any | }", vec!["of"], vec!["and"]),
+            ("rule a { condition: any of | }", vec!["them"], vec!["of"]),
+            (
+                "rule a { condition: for any c | }",
+                vec!["in"],
+                vec!["of", "and"],
+            ),
+            (
+                "rule a { condition: [e for e in x | ]",
+                vec!["where"],
+                vec!["for"],
+            ),
+            (
+                "rule a { condition: s -> t | }",
+                vec!["within", "and"],
+                vec![],
+            ),
+            (
+                "rule a { condition: request.| }",
+                vec![],
+                vec!["and", "not"],
+            ),
+        ] {
+            let words = partial(src).words;
+            assert!(
+                some.iter().all(|word| words.contains(word)),
+                "{src}: {words:?}"
+            );
+            assert!(
+                !none.iter().any(|word| words.contains(word)),
+                "{src}: {words:?}"
+            );
+        }
     }
 }

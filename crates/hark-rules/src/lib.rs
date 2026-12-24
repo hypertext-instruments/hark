@@ -39,6 +39,7 @@ use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
+pub use hark_compiler::cursor::{Completions, Cursor, Description, Item, ItemKind};
 pub use hark_compiler::program::ExternalType;
 pub use hark_compiler::{Error, Rejected, Type};
 pub use hark_engine::{
@@ -160,6 +161,51 @@ impl Compiler {
     ) -> Result<Rules, Rejected> {
         let compiled = self.inner.compile_with(name, text, load)?;
         Ok(self.rules(compiled))
+    }
+
+    /// What could stand at a cursor, for an editor. The rules need not be finished or
+    /// correct. `name`, `text` and `load` are as in [`Self::compile_with`].
+    ///
+    /// Returns `None` where there is nothing to suggest.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::ErrorKind;
+    ///
+    /// use hark::{Compiler, Cursor};
+    ///
+    /// let text = "rule cookies { condition: for any c in response.cookies : ( c.";
+    /// let cursor = Cursor { file: "a.hark", offset: text.len() };
+    /// let completions = Compiler::new()
+    ///     .complete_with("a.hark", text, cursor, |_| Err(ErrorKind::NotFound.into()))
+    ///     .unwrap();
+    /// assert!(completions.items.iter().any(|item| item.detail == "httpOnly: bool"));
+    /// ```
+    #[must_use]
+    pub fn complete_with(
+        &self,
+        name: &str,
+        text: &str,
+        cursor: Cursor<'_>,
+        load: impl Fn(&str) -> io::Result<String>,
+    ) -> Option<Completions> {
+        self.inner.complete_with(name, text, cursor, load)
+    }
+
+    /// What the word at a cursor is, for an editor. The rules need not be finished or
+    /// correct. `name`, `text` and `load` are as in [`Self::compile_with`].
+    ///
+    /// Returns `None` if it is not known.
+    #[must_use]
+    pub fn describe_with(
+        &self,
+        name: &str,
+        text: &str,
+        cursor: Cursor<'_>,
+        load: impl Fn(&str) -> io::Result<String>,
+    ) -> Option<Description> {
+        self.inner.describe_with(name, text, cursor, load)
     }
 
     fn rules(&self, compiled: hark_compiler::Compiled) -> Rules {

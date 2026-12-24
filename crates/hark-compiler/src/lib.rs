@@ -4,6 +4,7 @@
 //! during a scan is the data and the limits.
 
 pub mod builtins;
+pub mod cursor;
 pub mod pattern;
 pub mod program;
 mod resolve;

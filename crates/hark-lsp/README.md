@@ -12,6 +12,8 @@ An editor starts it with `hark lsp` and talks to it on standard input and output
 
 - the errors and warnings of `hark check`, while you type
 - formatting, as `hark fmt` does it
+- completion of fields, functions, patterns, keywords and the names that your rules define
+- the type and a description of the name under the cursor
 
 Included files are read from the editor if they are open there, even if they are not saved. A
 file that another open file includes is checked as a part of that one, since it may use what is

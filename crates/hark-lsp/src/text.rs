@@ -55,6 +55,32 @@ pub(crate) fn position(text: &str, offset: usize, encoding: Encoding) -> Positio
     }
 }
 
+/// The byte offset of a position. One behind the end of its line is at that end.
+pub(crate) fn offset(text: &str, position: Position, encoding: Encoding) -> usize {
+    let mut rest = text;
+    for _ in 0..position.line {
+        let Some(end) = rest.find(['\n', '\r']) else {
+            return text.len();
+        };
+        let is_pair = rest[end..].starts_with("\r\n");
+        rest = &rest[end + if is_pair { 2 } else { 1 }..];
+    }
+    let start = text.len() - rest.len();
+    let line = rest.split(['\n', '\r']).next().unwrap_or_default();
+    let mut left = usize::try_from(position.character).unwrap_or(usize::MAX);
+    for (at, c) in line.char_indices() {
+        let width = match encoding {
+            Encoding::Utf8 => c.len_utf8(),
+            Encoding::Utf16 => c.len_utf16(),
+        };
+        if left < width {
+            return start + at;
+        }
+        left -= width;
+    }
+    start + line.len()
+}
+
 /// The lines that differ: where they are in `old`, and what replaces them. An editor keeps
 /// the cursor and folds in lines that an edit leaves out.
 pub(crate) fn difference<'a>(old: &str, new: &'a str) -> Option<(Range<usize>, &'a str)> {
@@ -93,6 +119,22 @@ mod tests {
         assert_eq!(at("x", Encoding::Utf16), (1, 6));
         assert_eq!(at("b", Encoding::Utf8), (2, 0));
         assert_eq!(position(text, 999, Encoding::Utf8).line, 3);
+    }
+
+    #[test]
+    fn positions_and_offsets_agree() {
+        let text = "a\r\n\"é😀\" x\rb\n\nc";
+        for encoding in [Encoding::Utf8, Encoding::Utf16] {
+            for (at, _) in text.char_indices().filter(|(at, _)| *at != 2) {
+                let position = position(text, at, encoding);
+                assert_eq!(offset(text, position, encoding), at, "{encoding:?}");
+            }
+        }
+        let far = |line, character| offset(text, Position { line, character }, Encoding::Utf8);
+        assert_eq!(far(0, 99), 1);
+        assert_eq!(far(99, 0), text.len());
+        // In the middle of a character.
+        assert_eq!(far(1, 2), 4);
     }
 
     #[test]
