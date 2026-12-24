@@ -162,8 +162,10 @@ cargo test -p hark-cli --test book
 
 The test checks the examples, so the book cannot fall behind the code. The language of a code
 block says how; see the top of `crates/hark-cli/tests/book.rs`. An example that is a `text` or `sh`
-block is not checked, so use those only for what cannot be. `book/theme/hark.js` highlights the
-rules, and needs each new reserved word.
+block is not checked, so use those only for what cannot be. A recipe in the cookbook also needs an
+entry that it matches in `book/src/examples/cookbook.har`, with its name in the `comment`.
+
+`book/theme/hark.js` highlights the rules, and needs each new reserved word.
 
 The book explains, and [spec.md](spec.md) decides. The book includes the specification, so its
 links MUST be full URLs. A change that a user can see SHOULD come with a change to the book.
