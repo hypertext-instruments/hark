@@ -31,7 +31,8 @@ for (const match of matches) {
 - `format(rules)` formats a rule file.
 - `rules.free()` releases the memory of rules that are no longer needed.
 
-The types in the package describe every option and result.
+The types in the package describe every option and result. The book has
+[more examples](https://hypertext-instruments.github.io/hark/embedding/javascript.html).
 
 A scan blocks until it is done. In a page, run large files in a Web Worker.
 

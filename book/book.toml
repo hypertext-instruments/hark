@@ -13,3 +13,7 @@ site-url = "/hark/"
 additional-js = ["theme/hark.js"]
 git-repository-url = "https://github.com/hypertext-instruments/hark"
 edit-url-template = "https://github.com/hypertext-instruments/hark/edit/main/book/{path}"
+
+# The Rust Playground does not have HARK, so its button would only fail.
+[output.html.playground]
+runnable = false

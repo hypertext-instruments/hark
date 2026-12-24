@@ -2,8 +2,12 @@
 // command that builds it.
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { compile, format, initSync } from "../pkg/hark_wasm.js";
 
 const root = new URL("../../../", import.meta.url);
@@ -130,4 +134,36 @@ test("includes are asked for", () => {
 test("format", () => {
   assert.equal(format("rule r{\ncondition:\ntrue\n}"), "rule r {\n  condition:\n    true\n}\n");
   assert.throws(() => format("rule"), { name: "RuleErrors" });
+});
+
+// A `js,node` block of the book is a whole program, and a `js,run` block follows this. The next
+// block has what it prints. The other `js` blocks are for a browser, and are not checked.
+const setup = `
+import { readFileSync } from "node:fs";
+import { compile, format, initSync } from "hark-wasm";
+initSync({ module: readFileSync(new URL(import.meta.resolve("hark-wasm/hark_wasm_bg.wasm"))) });
+const har = readFileSync("capture.har");
+`;
+
+test("the examples in the book", () => {
+  const page = read("book/src/embedding/javascript.md").toString();
+  const pattern = /```js,(node|run)\n(.*?)```.*?```text\n(.*?)```/gs;
+  const examples = [...page.matchAll(pattern)];
+  assert.equal(examples.length, page.split("```js,").length - 1);
+
+  const folder = mkdtempSync(join(tmpdir(), "hark-book-"));
+  try {
+    const installed = join(folder, "node_modules/hark-wasm");
+    cpSync(fileURLToPath(new URL("../pkg", import.meta.url)), installed, { recursive: true });
+    writeFileSync(join(folder, "capture.har"), read("book/src/examples/shop.har"));
+    for (const [, kind, code, expected] of examples) {
+      writeFileSync(join(folder, "example.mjs"), (kind === "run" ? setup : "") + code);
+      const options = { cwd: folder, encoding: "utf8" };
+      const { stdout, stderr } = spawnSync(process.execPath, ["example.mjs"], options);
+      assert.equal(stderr, "", code);
+      assert.equal(stdout.trimEnd(), expected.trimEnd(), code);
+    }
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
 });

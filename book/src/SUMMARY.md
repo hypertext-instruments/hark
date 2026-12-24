@@ -36,6 +36,11 @@
 - [Slow pages](cookbook/speed.md)
 - [Errors and APIs](cookbook/errors.md)
 
+# In your own program
+
+- [From Rust](embedding/rust.md)
+- [From JavaScript](embedding/javascript.md)
+
 # When something is wrong
 
 - [Errors](problems/errors.md)
