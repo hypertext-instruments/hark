@@ -45,45 +45,12 @@ rule slow_static_file : performance {
 A value that the person who scans should be able to change is an
 [external value](../cli/scan.md#setting-values).
 
-## Rules that use other rules
+A name must be defined before it is used, so constants usually come first in the file.
 
-A rule can use the name of a rule above it, which is true if that rule matches the same entry.
-Mark a rule as `private` if it only helps others and should not be reported:
+## More than one rule
 
-```hark
-private rule is_login {
-  condition:
-    request.method == "POST" and request.url.path endswith "/login"
-}
+A file can have any number of rules, and each one is tested on its own. When they begin to repeat
+each other, or the file gets long:
 
-rule login_without_https {
-  condition:
-    is_login and request.url.scheme == "http"
-}
-```
-
-A `global` rule is a gate. Where it does not match, no other rule about entries runs. This
-one leaves out requests that never got an answer:
-
-```hark
-global private rule has_answer {
-  condition:
-    response.status > 0
-}
-
-rule not_found {
-  condition:
-    response.status == 404
-}
-```
-
-## Several files
-
-`include` inserts another file, found relative to the one that includes it:
-
-```text
-include "common.hark"
-```
-
-All files share one set of names, so two rules cannot have the same name even if they are in
-different files. Including a file twice does no harm.
+- [Rules that use other rules](reuse.md) explains how to write a test once and use it in many rules.
+- [Rules in several files](files.md) explains `include`.

@@ -87,22 +87,8 @@ rule token_leaves_after_login : exfil {
 
 ## Using rules about entries
 
-From a rule about a page or the file, name the entry that you mean:
-
-```hark
-private rule failed_request {
-  condition:
-    response.status >= 500
-}
-
-rule many_failures {
-  scope: log
-  condition:
-    count([e for e in entries where failed_request(e)]) >= 3
-}
-```
-
-In `select:`, the name alone is enough, as in `bad = failed_request`.
+A rule about a page or the file can use a rule about an entry, if you say which entry you mean, as
+in `is_error(e)`. See [Rules that use other rules](reuse.md#rules-about-entries-pages-and-the-file).
 
 ## Which entries are reported
 

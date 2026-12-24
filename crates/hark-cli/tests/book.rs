@@ -3,6 +3,9 @@
 //! The language of a code block says how it is checked:
 //!
 //! - `hark`: a rule file without errors or warnings.
+//! - `hark,recipe`: the same, and each rule that is not private matches in `cookbook.har` where a
+//!   `comment` has its name, and nowhere else. The comment is on the entry, the page or the log.
+//! - `hark,file`: one of the book's example files, which are all checked.
 //! - `hark,conditions`: conditions of an entry rule, one on each line that is not indented.
 //! - `hark,patterns`: the patterns of a rule.
 //! - `hark,error`, `hark,warning`: a rule file, named `rule.hark`. The next block has the output
@@ -17,6 +20,7 @@
     reason = "helpers of tests are not in `#[test]` functions"
 )]
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -105,12 +109,17 @@ fn hark(folder: &Path, args: &[&str]) -> String {
     text.trim_end().to_owned()
 }
 
-/// Checks rules in a file `rule.hark`. Each test needs its own `folder`, since they run at once.
-fn check(folder: &str, rules: &str) -> String {
+/// Runs `hark` with rules in a file `rule.hark`. Each test needs its own `folder`, since they run at
+/// once.
+fn hark_with(folder: &str, rules: &str, args: &[&str]) -> String {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(folder);
     fs::create_dir_all(&folder).unwrap();
     fs::write(folder.join("rule.hark"), rules).unwrap();
-    hark(&folder, &["check", "rule.hark"])
+    hark(&folder, args)
+}
+
+fn check(folder: &str, rules: &str) -> String {
+    hark_with(folder, rules, &["check", "rule.hark"])
 }
 
 /// The conditions in a block, of which each starts on a line that is not indented.
@@ -139,7 +148,7 @@ fn rules_are_valid_and_formatted() {
     for block in blocks() {
         let Block { place, text, .. } = &block;
         let rules = match block.language.as_str() {
-            "hark" => {
+            "hark" | "hark,recipe" => {
                 let formatted = hark::format("rule.hark", text).unwrap();
                 assert_eq!(*text, formatted, "{place}");
                 vec![text.clone()]
@@ -159,6 +168,61 @@ fn rules_are_valid_and_formatted() {
         }
     }
     assert!(count > 50, "{count}");
+}
+
+/// Where in the cookbook's recording each rule matches, by its comments.
+fn expected_matches(har: &Value) -> BTreeMap<String, BTreeSet<String>> {
+    let mut expected: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut add = |item: &Value, place: String| {
+        for rule in item["comment"].as_str().unwrap_or_default().split(' ') {
+            if !rule.is_empty() {
+                let places = expected.entry(rule.to_owned()).or_default();
+                places.insert(place.clone());
+            }
+        }
+    };
+    let log = &har["log"];
+    add(log, "log".to_owned());
+    for page in log["pages"].as_array().unwrap() {
+        add(page, format!("page {}", page["id"]));
+    }
+    for (index, entry) in log["entries"].as_array().unwrap().iter().enumerate() {
+        add(entry, format!("entry {index}"));
+    }
+    expected
+}
+
+#[test]
+fn recipes_match_what_they_should() {
+    let har = source().join("examples/cookbook.har");
+    let expected = expected_matches(&json(&fs::read_to_string(&har).unwrap())[0]);
+    let mut found: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for block in blocks() {
+        if block.language != "hark,recipe" {
+            continue;
+        }
+        let args = ["scan", "rule.hark", har.to_str().unwrap()];
+        let output = hark_with("book-recipes", &block.text, &args);
+        for line in block.text.lines() {
+            let Some(rest) = line.strip_prefix("rule ") else {
+                continue;
+            };
+            let name = rest.split(' ').next().unwrap().to_owned();
+            assert!(!found.contains_key(&name), "{}: {name}", block.place);
+            found.insert(name, BTreeSet::new());
+        }
+        for result in json(&output) {
+            let place = match result["scope"].as_str().unwrap() {
+                "entry" => format!("entry {}", result["entries"][0]),
+                "page" => format!("page {}", result["page"]),
+                _ => "log".to_owned(),
+            };
+            let places = found.get_mut(result["rule"].as_str().unwrap()).unwrap();
+            places.insert(place);
+        }
+    }
+    assert!(found.len() > 30, "{found:?}");
+    assert_eq!(found, expected);
 }
 
 #[test]
@@ -213,17 +277,19 @@ fn commands_print_what_is_shown() {
 
 #[test]
 fn example_files_are_valid_and_formatted() {
-    let folder = source().join("examples");
     let mut count = 0;
-    for file in fs::read_dir(&folder).unwrap() {
-        let name = file.unwrap().file_name().into_string().unwrap();
-        if name.ends_with(".hark") {
-            assert_eq!(hark(&folder, &["check", &name]), "", "{name}");
-            assert_eq!(hark(&folder, &["fmt", "--check", &name]), "", "{name}");
-            count += 1;
+    for folder in ["examples", "examples/rules"] {
+        let folder = source().join(folder);
+        for file in fs::read_dir(&folder).unwrap() {
+            let name = file.unwrap().file_name().into_string().unwrap();
+            if name.ends_with(".hark") {
+                assert_eq!(hark(&folder, &["check", &name]), "", "{name}");
+                assert_eq!(hark(&folder, &["fmt", "--check", &name]), "", "{name}");
+                count += 1;
+            }
         }
     }
-    assert!(count > 1, "{count}");
+    assert!(count > 5, "{count}");
 }
 
 /// The name that mdBook gives a heading, to link to it.

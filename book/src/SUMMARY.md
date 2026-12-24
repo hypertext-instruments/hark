@@ -22,6 +22,18 @@
 - [Bodies and tokens](rules/bodies.md)
 - [Loops and lists](rules/loops.md)
 - [Pages and whole files](rules/scopes.md)
+- [Rules that use other rules](rules/reuse.md)
+- [Rules in several files](rules/files.md)
+
+# Cookbook
+
+- [About the recipes](cookbook/about.md)
+- [Secrets and personal data](cookbook/secrets.md)
+- [Cookies and headers](cookbook/headers.md)
+- [Attacks and logins](cookbook/attacks.md)
+- [Malicious code](cookbook/malicious.md)
+- [Slow pages](cookbook/speed.md)
+- [Errors and APIs](cookbook/errors.md)
 
 # When something is wrong
 

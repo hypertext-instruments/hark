@@ -1,0 +1,8 @@
+external list OWN_DOMAINS = ["shop.example"]
+
+const TOKEN = /eyJ[\w-]+\.eyJ[\w-]+\.[\w-]*/
+
+private rule to_others {
+  condition:
+    not in_domain(request.url.host, OWN_DOMAINS)
+}

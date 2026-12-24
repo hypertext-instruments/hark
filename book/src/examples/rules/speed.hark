@@ -1,0 +1,6 @@
+include "common.hark"
+
+rule our_server_is_slow : performance {
+  condition:
+    not to_others and timings.wait > 1s
+}
