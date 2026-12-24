@@ -5,6 +5,9 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # These share the `digest` crate, and only compile together on the same version of it.
+      hashes:
+        patterns: [md-5, sha1, sha2]
       cargo:
         update-types: [minor, patch]
 
