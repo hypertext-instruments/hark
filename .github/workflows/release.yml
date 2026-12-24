@@ -84,9 +84,6 @@ jobs:
             runner: ubuntu-22.04-arm
           - target: aarch64-apple-darwin
             runner: macos-latest
-          # Cross-compiled on the Apple Silicon runner.
-          - target: x86_64-apple-darwin
-            runner: macos-latest
           - target: x86_64-pc-windows-msvc
             runner: windows-latest
     runs-on: ${{ matrix.runner }}
