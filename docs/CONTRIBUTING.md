@@ -54,11 +54,19 @@ Under Settings → General → Pull Requests:
 - Allow only squash merging: untick "Allow merge commits" and "Allow rebase merging".
 - Set the squash commit message default to "Pull request title and description".
 
-Under Settings → Rules → Rulesets, add a branch ruleset targeting `main` with:
+Under Settings → Rules → Rulesets, add an active branch ruleset named `main` that targets the
+default branch and has an empty bypass list, with:
 
-- "Require a pull request before merging", so nothing reaches `main` without one.
+- "Restrict deletions" and "Block force pushes", so the history of `main` stays as it is.
+- "Require linear history".
+- "Require a pull request before merging", so nothing reaches `main` without one. Allow only
+  squash merging. Require 0 approvals while there is one maintainer, since nobody can approve
+  their own pull request, and 1 after that.
 - "Require status checks to pass", with the one check **CI passed**. It appears in the
   list only after CI has run once, so push a branch or open a pull request first.
+
+Add a tag ruleset named `release-tags` that targets `v*`, with "Restrict updates" and
+"Restrict deletions", so a released version always means the same code.
 
 **CI passed** is the last job in `.github/workflows/ci.yml` and fails if any job before
 it failed. A pull request that touches only documentation skips the jobs that check code,
