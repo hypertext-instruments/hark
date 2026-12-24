@@ -60,6 +60,8 @@ hash in place of the token.
   [Conditions](rules/conditions.md).
 - A rule does not do what you expect: see [Missing values](rules/missing.md), the most common
   reason, and [Problems during a scan](problems/scans.md).
+- You want to know what a rule can ask: see every [field](reference/fields.md) and
+  [function](reference/functions.md).
 - You need an exact answer: the [specification](specification.md) defines everything.
 
 HARK only reads files. It never changes them, sends a request or replays traffic.

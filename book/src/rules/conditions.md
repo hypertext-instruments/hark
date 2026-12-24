@@ -31,8 +31,8 @@ isThirdParty
   `; charset=...`.
 - `isThirdParty` says whether the request went to another site than its page.
 
-The specification lists [every field](../specification.md#entry-field-reference) and
-[every part of a URL](../specification.md#url-parts). Fields that a browser adds, which start with
+The reference lists [every field](../reference/fields.md) and
+[every part of a URL](../reference/fields.md#parts-of-a-url). Fields that a browser adds, which start with
 an underscore, work too:
 
 ```hark,conditions
@@ -129,4 +129,4 @@ in_cidr(serverIPAddress, ["10.0.0.0/8", "192.168.0.0/16"])
 entropy(request.url.query) > 4.5 and len(request.url.query) > 100
 ```
 
-The specification describes [every function](../specification.md#built-in-functions).
+The reference describes [every function](../reference/functions.md).

@@ -165,6 +165,14 @@ block says how; see the top of `crates/hark-cli/tests/book.rs`. An example that 
 block is not checked, so use those only for what cannot be. A recipe in the cookbook also needs an
 entry that it matches in `book/src/examples/cookbook.har`, with its name in the `comment`.
 
+The tables of fields and functions in `book/src/reference/` are generated from the code, and a test
+fails if they are out of date. After a change to a field or a function, write them again, and add a
+condition that uses what is new below its table:
+
+```bash
+UPDATE_BOOK=1 cargo test -p hark-rules --test reference
+```
+
 `book/theme/hark.js` highlights the rules, and needs each new reserved word.
 
 The book explains, and [spec.md](spec.md) decides. The book includes the specification, so its

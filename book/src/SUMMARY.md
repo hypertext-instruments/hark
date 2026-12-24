@@ -6,6 +6,7 @@
 
 - [Installation](installation.md)
 - [Your first rule](first-rule.md)
+- [Editors](editors.md)
 
 # Using the command line
 
@@ -43,4 +44,6 @@
 
 # Reference
 
+- [Fields](reference/fields.md)
+- [Functions](reference/functions.md)
 - [Specification](specification.md)
