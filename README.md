@@ -71,7 +71,8 @@ project, so `cargo install hark` and `cargo add hark` do not get this one.
 ## Editor support
 
 [tree-sitter-hark](https://github.com/hypertext-instruments/tree-sitter-hark) highlights and
-folds rule files. Its README has the setup for Neovim and Helix.
+folds rule files. Its README has the setup for Neovim and Helix. For Zed, install the
+[zed-hark](https://github.com/hypertext-instruments/zed-hark) extension.
 
 ## Build
 
