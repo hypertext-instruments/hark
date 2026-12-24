@@ -15,11 +15,14 @@ wasm-pack build crates/hark-wasm --target web --profile wasm-release-lto
 npm pack ./crates/hark-wasm/pkg
 ```
 
-The last command makes one file, such as `hark-wasm-0.3.0.tgz`. Install it in your own project:
+The last command makes one file, with the version in its name. Install it in your own project, where
+`../hark` is the folder from above:
 
 ```sh
-npm install ../hark/hark-wasm-0.3.0.tgz
+npm install ../hark/hark-wasm-*.tgz
 ```
+
+On Windows, write the whole name of the file instead of the `*`.
 
 It has types for TypeScript. The browser downloads about 1 MB, if your server compresses files.
 
