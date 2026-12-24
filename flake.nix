@@ -41,7 +41,10 @@
         { pkgs, toolchain }:
         {
           default = pkgs.mkShell {
-            packages = [ toolchain ];
+            packages = [
+              toolchain
+              pkgs.mdbook
+            ];
           };
         }
       );
@@ -68,7 +71,9 @@
                 (lib.fileset.difference (lib.fileset.fileFilter (
                   file: file.hasExt "rs" || file.hasExt "toml" || file.name == "Cargo.lock"
                 ) ./.) (lib.fileset.maybeMissing ./target))
+                ./book
                 ./conformance
+                ./docs/spec.md
                 ./rules
               ];
             };

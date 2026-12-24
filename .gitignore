@@ -4,6 +4,9 @@
 # The JavaScript package, built by wasm-pack
 /crates/hark-wasm/pkg
 
+# The book, built by mdBook
+/book/book
+
 # Nix build output and direnv cache
 /result*
 /.direnv/

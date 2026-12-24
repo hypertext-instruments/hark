@@ -51,6 +51,11 @@ jobs:
           code=false
           while IFS= read -r file; do
             case $file in
+              # The tests check the examples in the book, which has the specification too.
+              book/* | docs/spec.md)
+                code=true
+                break
+                ;;
               *.md | docs/* | LICENSE | .github/ISSUE_TEMPLATE/* | .github/release.yml) ;;
               *)
                 code=true
@@ -119,6 +124,21 @@ jobs:
       - run: wasm-pack build crates/hark-wasm --target web --profile wasm-release-lto
       - run: node --test crates/hark-wasm/tests/package.test.mjs
 
+  # The examples in the book are checked by the tests. This checks that it builds.
+  book:
+    name: Book
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo install mdbook --version 0.5.4 --locked
+      - run: mdbook build book
+
   deny:
     name: Deny
     needs: changes
@@ -151,7 +171,7 @@ jobs:
   # no change to the repository's settings.
   ci:
     name: CI passed
-    needs: [changes, check, msrv, wasm, deny]
+    needs: [changes, check, msrv, wasm, book, deny]
     if: always()
     runs-on: ubuntu-latest
     steps:

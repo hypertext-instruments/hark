@@ -68,6 +68,10 @@ default branch and has an empty bypass list, with:
 Add a tag ruleset named `release-tags` that targets `v*`, with "Restrict updates" and
 "Restrict deletions", so a released version always means the same code.
 
+For the book, choose "GitHub Actions" as the source under Settings → Pages. Then, under Settings →
+Environments → `github-pages`, let the branch `main` and tags that match `v*` deploy. Without the
+tags, a release cannot publish the book.
+
 **CI passed** is the last job in `.github/workflows/ci.yml` and fails if any job before
 it failed. A pull request that touches only documentation skips the jobs that check code,
 and passes. A new CI job joins the requirement by being listed in its `needs`, with no

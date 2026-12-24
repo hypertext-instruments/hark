@@ -1,0 +1,4 @@
+rule server_error {
+  condition:
+    response.status >= 500
+}

@@ -1,0 +1,9 @@
+rule token_in_url : secret {
+  meta:
+    description = "A JSON Web Token in a URL ends up in logs and browser histories"
+    severity = "high"
+  patterns:
+    $jwt = /eyJ[\w-]+\.eyJ[\w-]+\.[\w-]*/ redact in request.url
+  condition:
+    $jwt and isThirdParty
+}

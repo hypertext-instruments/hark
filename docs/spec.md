@@ -6,7 +6,7 @@ HARK is a declarative rule language that does for HTTP Archive (HAR) files what 
 
 This is draft 0.1. Rule files use the extension `.hark` and are UTF-8.
 
-```
+```hark
 rule bearer_token_in_url : secret {
   meta:
     severity = "high"
@@ -95,7 +95,7 @@ A reference is `true` if the rule matches and `false` if it does not, never `und
 
 A rule has up to five sections, always in this order. Only `condition` is required.
 
-```
+```hark
 private rule name : tag1 tag2 {
   meta:                       // facts about the rule, copied to the report
     description = "text"
@@ -238,7 +238,7 @@ Case folding covers ASCII letters only. To test a domain, use `in_domain()` rath
 
 A pattern is something to search for, optional modifiers, and an optional list of places to search.
 
-```
+```hark
 patterns:
   $text  = "password" nocase fullword
   $regex = /api[_-]?key\s*[:=]\s*\w{20,}/i in request.body, response.body
@@ -488,7 +488,7 @@ Chrome can export a sanitized HAR, which removes the `Cookie`, `Authorization` a
 
 ### Loops
 
-```
+```hark
 for any c in response.cookies : ( c.name == "sid" )
 for all e in entries : ( e.request.url.scheme == "https" )
 for 3 h in response.headers : ( h.name istartswith "x-" )
@@ -524,7 +524,7 @@ A loop goes through its items in order and stops as soon as its result is known.
 
 `with` evaluates an expression once and gives it a name:
 
-```
+```hark
 with t = jwt(request.headers["authorization"]) : (
   t.header.alg iequals "none" or t.signature == ""
 )
@@ -534,7 +534,7 @@ with t = jwt(request.headers["authorization"]) : (
 
 A comprehension filters a list and computes a value for each item. Items whose value is `undefined` are dropped.
 
-```
+```hark
 [e.request.url.host for e in entries where e.response.status >= 400]
 ```
 
@@ -544,7 +544,7 @@ Combine it with a function to count or total: `sum([e.response.content.size for 
 
 In `page` and `log` scope, `select` names the entries that satisfy a predicate. The predicate is written as if for an entry rule, and the result is a list in file order.
 
-```
+```hark
 select:
   login    = request.method == "POST" and request.url.path endswith "/login"
   outbound = to_other_company
@@ -559,7 +559,7 @@ A set is a list, not a boolean, so `login and outbound` is a compile error. Use 
 
 `a -> b` is true when some entry in `a` started before some entry in `b`. Longer chains need each step to start strictly after the one before, and a set may appear more than once:
 
-```
+```hark
 failed -> failed -> failed -> success within 60s
 ```
 
@@ -731,7 +731,7 @@ Everything else that decides which rules match, or what a match reports, is part
 
 A Level 1 implementation must reject Level 2 rules with a compile error rather than skip them.
 
-The [conformance suite](../conformance/README.md) has test cases for both levels, as plain data that any implementation can run.
+The [conformance suite](https://github.com/hypertext-instruments/hark/blob/main/conformance/README.md) has test cases for both levels, as plain data that any implementation can run.
 
 ## Formal grammar
 
@@ -810,9 +810,9 @@ Four points for parser authors:
 
 ## Example rules
 
-These 15 rules form one file, [rules/examples.hark](../rules/examples.hark), together with the declarations and two helper rules that come first.
+These 15 rules form one file, [rules/examples.hark](https://github.com/hypertext-instruments/hark/blob/main/rules/examples.hark), together with the declarations and two helper rules that come first.
 
-```
+```hark
 const STATIC = ["js", "css", "woff2", "png", "jpg", "svg", "webp"]
 external list OWN_DOMAINS = ["shop.example"]
 
@@ -832,7 +832,7 @@ private rule to_other_company {
 
 **Exposed cloud key.** Searches the whole entry, skips Amazon’s documentation key, and hides the match.
 
-```
+```hark
 rule aws_key_exposed : secret cloud {
   meta:
     description = "AWS access key ID sent or received in clear text"
@@ -847,7 +847,7 @@ rule aws_key_exposed : secret cloud {
 
 **Weak session cookie.** Uses `??` because both flags are optional in HAR.
 
-```
+```hark
 rule weak_session_cookie : cookie hardening {
   condition:
     request.url.scheme == "https" and
@@ -860,7 +860,7 @@ rule weak_session_cookie : cookie hardening {
 
 **Unsigned token.** Decodes the JSON Web Token in the `Authorization` header.
 
-```
+```hark
 rule jwt_alg_none : auth {
   condition:
     with t = jwt(request.headers["authorization"]) : (
@@ -871,7 +871,7 @@ rule jwt_alg_none : auth {
 
 **Permissive CORS.** Compares a response header with a request header.
 
-```
+```hark
 rule cors_reflects_origin : cors {
   condition:
     response.headers["access-control-allow-credentials"] iequals "true" and
@@ -882,7 +882,7 @@ rule cors_reflects_origin : cors {
 
 **Open redirect.** A query parameter decides where the response sends the browser.
 
-```
+```hark
 rule open_redirect : redirect {
   condition:
     response.status in (300..399) and
@@ -896,7 +896,7 @@ rule open_redirect : redirect {
 
 **Program disguised as an image.** Byte patterns on the decoded body, checked against the declared type.
 
-```
+```hark
 rule executable_as_image : malware {
   patterns:
     $mz  = { 4D 5A [58] ?? ?? 00 00 } in response.body
@@ -909,7 +909,7 @@ rule executable_as_image : malware {
 
 **Card skimmer.** Looks for payment field names, plain or Base64-encoded, sent to another company.
 
-```
+```hark
 rule card_skimmer : exfil {
   patterns:
     $f1 = "cardnumber" base64
@@ -925,7 +925,7 @@ rule card_skimmer : exfil {
 
 **Password over WebSocket.** Parses each outgoing message as JSON.
 
-```
+```hark
 rule websocket_sends_password : websocket {
   condition:
     for any m in _webSocketMessages : (
@@ -938,7 +938,7 @@ rule websocket_sends_password : websocket {
 
 **Slow server.** Most of the elapsed time was spent waiting, and there was no cached copy.
 
-```
+```hark
 rule slow_backend : performance {
   condition:
     timings.wait > 1s and
@@ -949,7 +949,7 @@ rule slow_backend : performance {
 
 **Large asset that cannot be cached.**
 
-```
+```hark
 rule uncacheable_asset : performance {
   condition:
     request.url.ext in STATIC and
@@ -962,7 +962,7 @@ rule uncacheable_asset : performance {
 
 **Third-party script in the page’s HTML.** Relies on Chrome’s vendor fields.
 
-```
+```hark
 rule parser_blocking_third_party : performance vendor {
   condition:
     isThirdParty and
@@ -976,7 +976,7 @@ rule parser_blocking_third_party : performance vendor {
 
 **Page over budget.** Combines load time, total weight and tracker count.
 
-```
+```hark
 rule page_over_budget : performance {
   scope: page
   select:
@@ -992,7 +992,7 @@ rule page_over_budget : performance {
 
 **Token leaves after login.** Takes the token from a login response, then looks for the same value in a later request to another company.
 
-```
+```hark
 rule token_leaves_after_login : exfil correlation {
   scope: log
   select:
@@ -1012,7 +1012,7 @@ rule token_leaves_after_login : exfil correlation {
 
 **Regular beacon.** Six or more small requests to one host, at nearly even intervals.
 
-```
+```hark
 rule regular_beacon : c2 {
   scope: log
   select:
@@ -1030,7 +1030,7 @@ rule regular_beacon : c2 {
 
 **Password guessing.** Three failures and then a success, using a sequence.
 
-```
+```hark
 rule password_guessing : auth correlation {
   scope: log
   select:

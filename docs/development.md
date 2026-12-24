@@ -20,6 +20,7 @@ and installs the same toolchain and components on first use.
 ```
 hark/
 ├── Cargo.toml           # Workspace root: shared metadata, dependencies, lints, profiles
+├── book/                # The guide for users, built with mdBook
 ├── conformance/         # Test cases as plain data, for any implementation
 ├── crates/
 │   ├── hark-syntax/     # Rule text to syntax tree: lexer, parser, diagnostics, formatter
@@ -148,6 +149,28 @@ A change to what rules mean SHOULD come with a case in `conformance/`; see its
 [README](../conformance/README.md). `crates/hark-rules/tests/robustness.rs` runs altered rules and
 files, and `crates/hark-rules/tests/limits.rs` reaches every limit.
 
+## The Book
+
+`book/` is the guide for people who write rules, built with
+[mdBook](https://rust-lang.github.io/mdBook/). `nix develop` has it, and without Nix,
+`cargo install mdbook --version 0.5.4 --locked` installs it.
+
+```bash
+mdbook serve book --open        # Read it while you edit
+cargo test -p hark-cli --test book
+```
+
+The test checks the examples, so the book cannot fall behind the code. The language of a code
+block says how; see the top of `crates/hark-cli/tests/book.rs`. An example that is a `text` or `sh`
+block is not checked, so use those only for what cannot be. `book/theme/hark.js` highlights the
+rules, and needs each new reserved word.
+
+The book explains, and [spec.md](spec.md) decides. The book includes the specification, so its
+links MUST be full URLs. A change that a user can see SHOULD come with a change to the book.
+
+`.github/workflows/book.yml` publishes it at <https://hypertext-instruments.github.io/hark/> with
+each release. To publish a fix in between, run that workflow from the Actions tab.
+
 ## Continuous Integration
 
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request. Its
@@ -155,12 +178,14 @@ actions are pinned to commits; Dependabot keeps the pins current.
 
 - **Detect code changes**: diffs the change against its base. When every changed file is
   one that cannot affect the build (Markdown, `docs/`, `LICENSE`, the issue templates,
-  `.github/release.yml`), the jobs below are skipped.
+  `.github/release.yml`), the jobs below are skipped. `book/` and `docs/spec.md` do not count
+  as such, because the tests read them.
 - **check**: formatting, clippy, tests, and `cargo doc` with warnings denied
 - **msrv**: `cargo check` with the oldest Rust allowed by `rust-version` in the root
   `Cargo.toml`
 - **wasm**: runs the libraries' tests on `wasm32-wasip1`, then builds and tests the
   JavaScript package
+- **book**: builds the book
 - **deny**: `cargo deny check` against `deny.toml` (licenses, advisories, sources)
 - **CI passed**: fails if any job above failed. It is the check `main` requires before a
   pull request merges; see [CONTRIBUTING.md](CONTRIBUTING.md#repository-settings).
