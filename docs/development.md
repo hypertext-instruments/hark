@@ -133,7 +133,9 @@ They MUST NOT need threads, a clock, or a file system. `Compiler::compile_file` 
 so build it first, with [wasm-pack](https://wasm-bindgen.github.io/wasm-pack/):
 
 ```bash
-wasm-pack build crates/hark-wasm --target web    # Build into crates/hark-wasm/pkg
+# Build into crates/hark-wasm/pkg
+wasm-pack build crates/hark-wasm --target web --profile wasm-release-lto
+
 node --test crates/hark-wasm/tests/package.test.mjs
 ```
 
