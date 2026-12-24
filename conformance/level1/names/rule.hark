@@ -1,0 +1,11 @@
+const time = 1
+const HOST = /^a\./
+const THREE = len("abc")
+external number SIX = 2 * THREE
+rule abs { condition: false }
+rule yes_constant_hides_field { condition: time == 1 and entry.time == 100 }
+rule yes_loop_hides_constant { condition: for any time in [9] : (time == 9 and for any time in [8] : (time == 8)) }
+rule yes_with_hides_field { condition: with index = 7 : (index == 7) }
+rule yes_constants { condition: request.url.host matches HOST and THREE == 3 and SIX == 6 }
+rule no_call_of_a_rule { condition: abs(entry) }
+rule yes_built_in_names { condition: entry.index == 0 and page.id == "p1" and log.version == "1.2" and count(log.entries) == 1 and count(log.pages) == 1 }

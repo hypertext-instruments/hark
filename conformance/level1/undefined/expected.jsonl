@@ -1,0 +1,17 @@
+{"rule":"yes_or","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_or_reversed","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_not_and","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_not_or_false","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_defined","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_default","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_default_chain","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_minus_one","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_zero","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_vendor_minus_one","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_null","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_empty_address","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_other_empty","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_missing_object","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_bad_date","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_missing_item","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_dynamic","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}

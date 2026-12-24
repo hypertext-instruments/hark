@@ -1,0 +1,2 @@
+rule private { condition: true }
+rule r { condition: for any list in [1] : (true) }

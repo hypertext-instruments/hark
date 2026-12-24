@@ -1,0 +1,22 @@
+// `entry` covers the URL, headers, bodies and messages, but not `cookies` or `queryString`.
+rule default_targets {
+  patterns:
+    $n = "needle"
+    $b = { 6E 65 65 64 ( 6C | 6D ) 65 }
+  condition:
+    #n == 7 and #b == 2 and @b == 0 and !b == 6
+}
+rule chosen_targets {
+  patterns:
+    $value = "needle" in request.headers["cookie"], response.headers["X-A"]
+    $item = "sid=needle" in request.cookies
+    $url = "needle" in request.url.path, request.url
+  condition:
+    all of them
+}
+rule places_in_conditions {
+  patterns:
+    $n = "needle" private in response.statusText
+  condition:
+    not $n and #n in request.headers == 1 and $n in request at 26 and not $n in request.body at (1..9)
+}

@@ -1,0 +1,22 @@
+// The URL parts in the specification, and the host names it says are normalized.
+rule yes_parts {
+  condition:
+    request.url.scheme == "https" and
+    request.url.userinfo == "" and
+    request.url.host == "api.shop.example" and
+    request.url.site == "shop.example" and
+    request.url.port == 8443 and
+    request.url.origin == "https://api.shop.example:8443" and
+    request.url.path == "/v1/app.js" and
+    request.url.segments == ["v1", "app.js"] and
+    request.url.filename == "app.js" and
+    request.url.ext == "js" and
+    request.url.query == "to=%2Fhome" and
+    request.url.fragment == "" and
+    request.url.decoded == "https://api.shop.example:8443/v1/app.js?to=/home"
+}
+rule yes_host_is_normalized { condition: response.redirectURL.host == "www.example.co.uk" }
+rule yes_site_uses_public_suffixes { condition: response.redirectURL.site == "example.co.uk" }
+rule yes_default_port { condition: response.redirectURL.port == 80 }
+rule yes_domain { condition: in_domain("a.shop.example", "shop.example") and not in_domain("evilshop.example", "shop.example") }
+rule yes_network { condition: in_cidr(serverIPAddress, ["10.0.0.0/8", "2001:db8::/32"]) }

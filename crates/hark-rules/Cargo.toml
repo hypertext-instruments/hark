@@ -1,0 +1,28 @@
+[package]
+name = "hark-rules"
+description = "A rule language for matching HAR files"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+# The package has another name because `hark` on crates.io is an unrelated crate.
+name = "hark"
+
+[dependencies]
+hark-compiler.workspace = true
+hark-engine.workspace = true
+hark-har.workspace = true
+hark-syntax.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

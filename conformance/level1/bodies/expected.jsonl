@@ -1,0 +1,10 @@
+{"rule":"base64_body","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"charset_body","scope":"entry","tags":[],"meta":{},"entries":[1],"matches":[]}
+{"rule":"response_mime","scope":"entry","tags":[],"meta":{},"entries":[1],"matches":[]}
+{"rule":"json_body","scope":"entry","tags":[],"meta":{},"entries":[2],"matches":[]}
+{"rule":"no_body","scope":"entry","tags":[],"meta":{},"entries":[3],"matches":[]}
+{"rule":"params_body","scope":"entry","tags":[],"meta":{},"entries":[3],"matches":[]}
+{"rule":"form_text","scope":"entry","tags":[],"meta":{},"entries":[3],"matches":[]}
+{"rule":"no_body","scope":"entry","tags":[],"meta":{},"entries":[4],"matches":[]}
+{"rule":"params_body","scope":"entry","tags":[],"meta":{},"entries":[4],"matches":[]}
+{"rule":"form_text","scope":"entry","tags":[],"meta":{},"entries":[4],"matches":[]}

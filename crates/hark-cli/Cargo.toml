@@ -1,0 +1,31 @@
+[package]
+name = "hark-cli"
+description = "Match HARK rules against HAR files"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "hark"
+path = "src/main.rs"
+# The library has the same name, and its documentation would land in the same place.
+doc = false
+
+[dependencies]
+hark.workspace = true
+anstream.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+env_logger.workspace = true
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,8 @@
+rule yes_dot_is_not_newline { condition: not (comment matches /a.b/) }
+rule yes_s { condition: comment matches /a.b/s }
+rule yes_text_ends { condition: comment matches /^a/ and comment matches /B$/ }
+rule no_line_ends { condition: comment matches /^b$/ }
+rule yes_m { condition: comment matches /^b$/m }
+rule yes_i { condition: comment matches /^A\nB\nb$/i }
+rule no_unicode_word { condition: "é" matches /\w/ }
+rule no_unicode_case { condition: "É" matches /é/i }

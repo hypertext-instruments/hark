@@ -1,0 +1,4 @@
+rule log_rule { scope: log patterns: $a = "x" in request.method condition: $a }
+rule page_rule { scope: page condition: true }
+rule entry_rule { condition: true }
+global rule gate { condition: true }

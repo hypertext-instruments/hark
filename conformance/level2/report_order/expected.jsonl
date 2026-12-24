@@ -1,0 +1,7 @@
+{"rule":"gate","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"entry_rule","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"gate","scope":"entry","tags":[],"meta":{},"entries":[1],"matches":[]}
+{"rule":"entry_rule","scope":"entry","tags":[],"meta":{},"entries":[1],"matches":[]}
+{"rule":"page_rule","scope":"page","tags":[],"meta":{},"entries":[],"page":"p1","matches":[]}
+{"rule":"page_rule","scope":"page","tags":[],"meta":{},"entries":[],"page":"p2","matches":[]}
+{"rule":"log_rule","scope":"log","tags":[],"meta":{},"entries":[0],"matches":[{"pattern":"$a","entry":0,"target":"request.method","offset":0,"length":1,"text":"x"}]}

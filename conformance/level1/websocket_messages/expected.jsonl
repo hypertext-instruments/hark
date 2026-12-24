@@ -1,0 +1,3 @@
+{"rule":"searched","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[{"pattern":"$n","entry":0,"target":"_webSocketMessages[1].data","offset":2,"length":6,"text":"needle"},{"pattern":"$n","entry":0,"target":"_webSocketMessages[2].data","offset":1,"length":6,"text":"needle"},{"pattern":"$n","entry":0,"target":"_webSocketMessages[3].data","offset":0,"length":6,"text":"needle"},{"pattern":"$b","entry":0,"target":"_webSocketMessages[2].data","offset":0,"length":2,"text":"/24=","textEncoding":"base64"}]}
+{"rule":"stored_text","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"not_searched_as_base64","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}

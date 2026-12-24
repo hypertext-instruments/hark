@@ -1,0 +1,11 @@
+private rule ok { condition: response.status == 200 }
+private rule second_page { scope: page condition: page.id == "p2" }
+private rule has_two { scope: log condition: count(entries) == 2 }
+rule entry_calls { condition: ok and for any e in entries : (not ok(e)) }
+rule page_refers {
+  scope: page
+  condition:
+    second_page and has_two and (for any p in pages : (not second_page(p))) and ok(entries[0])
+}
+rule log_refers { scope: log condition: has_two and second_page(pages[1]) and not ok(entries[0]) }
+rule hidden_by_set { scope: log select: ok = response.status == 404 condition: count(ok) == 1 and entries[0].index == ok[0].index }

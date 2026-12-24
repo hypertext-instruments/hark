@@ -1,0 +1,160 @@
+// The example rules of docs/spec.md, as one file.
+
+const STATIC = ["js", "css", "woff2", "png", "jpg", "svg", "webp"]
+external list OWN_DOMAINS = ["shop.example"]
+
+// Skip requests that were blocked or never finished
+global private rule completed_only {
+  condition:
+    response.status > 0
+}
+
+private rule to_other_company {
+  condition:
+    not in_domain(request.url.host, OWN_DOMAINS)
+}
+
+rule aws_key_exposed : secret cloud {
+  meta:
+    description = "AWS access key ID sent or received in clear text"
+    severity = "critical"
+  patterns:
+    $id = /\b(AKIA|ASIA)[0-9A-Z]{16}\b/ redact
+    $doc = "AKIAIOSFODNN7EXAMPLE"
+  condition:
+    $id and not $doc
+}
+
+rule weak_session_cookie : cookie hardening {
+  condition:
+    request.url.scheme == "https" and
+    for any c in response.cookies : (
+      c.name matches /(sess|auth|token|sid)/i and
+      (not (c.secure ?? false) or not (c.httpOnly ?? false))
+    )
+}
+
+rule jwt_alg_none : auth {
+  condition:
+    with t = jwt(request.headers["authorization"]) : (
+      t.header.alg iequals "none" or t.signature == ""
+    )
+}
+
+rule cors_reflects_origin : cors {
+  condition:
+    response.headers["access-control-allow-credentials"] iequals "true" and
+    response.headers["access-control-allow-origin"] == request.headers["origin"] and
+    not in_domain(url(request.headers["origin"]).host, OWN_DOMAINS)
+}
+
+rule open_redirect : redirect {
+  condition:
+    response.status in (300..399) and
+    not in_domain(response.redirectURL.host, OWN_DOMAINS) and
+    for any q in request.queryString : (
+      q.value matches /^(https?:)?\/\// and
+      response.redirectURL startswith q.value
+    )
+}
+
+rule executable_as_image : malware {
+  patterns:
+    $mz = { 4D 5A [58] ?? ?? 00 00 } in response.body
+    $elf = { 7F 45 4C 46 (01 | 02) } in response.body
+  condition:
+    response.mime startswith "image/" and
+    ($mz at 0 or $elf at 0)
+}
+
+rule card_skimmer : exfil {
+  patterns:
+    $f1 = "cardnumber" base64
+    $f2 = "cc_number" base64
+    $f3 = "cvv" base64
+    $raw = /"?(card_?number|cc_?num)"?\s*[=:]/i
+  condition:
+    to_other_company and
+    request.method != "OPTIONS" and
+    any of them in request
+}
+
+rule websocket_sends_password : websocket {
+  condition:
+    for any m in _webSocketMessages : (
+      m.type == "send" and defined json(m.data).password
+    )
+}
+
+rule slow_backend : performance {
+  condition:
+    timings.wait > 1s and
+    timings.wait > 0.8 * time and
+    not defined cache.beforeRequest.lastAccess
+}
+
+rule uncacheable_asset : performance {
+  condition:
+    request.url.ext in STATIC and
+    response.status == 200 and
+    response.content.size > 100KB and
+    (not response.headers.has("cache-control") or
+      response.headers["cache-control"] matches /no-store|max-age=0\b/i)
+}
+
+rule parser_blocking_third_party : performance vendor {
+  condition:
+    isThirdParty and
+    _resourceType == "script" and
+    _initiator.type == "parser" and
+    _priority in ["High", "VeryHigh"]
+}
+
+rule page_over_budget : performance {
+  scope: page
+  select:
+    tracker = isThirdParty and request.url.path matches /(pixel|collect|beacon)/i
+  condition:
+    page.pageTimings.onLoad > 3s and
+    sum([e.response.content.size for e in entries]) > 1MB and
+    count(tracker) >= 2
+}
+
+rule token_leaves_after_login : exfil correlation {
+  scope: log
+  select:
+    login = request.method == "POST" and request.url.path matches /\/(login|token)$/
+    outbound = to_other_company
+  condition:
+    for any l in login : (
+      for any t in jsonpath(l.response.body, "$..access_token") : (
+        for any o in outbound : (
+          o.startedDateTime - l.endedDateTime in (0..30s) and
+          (o.request.url.decoded contains t or o.request.body contains t)
+        )
+      )
+    )
+}
+
+rule regular_beacon : c2 {
+  scope: log
+  select:
+    ping = to_other_company and response.content.size < 1KB
+  condition:
+    for any host in distinct([p.request.url.host for p in ping]) : (
+      with gaps = deltas([p.startedDateTime.epoch for p in ping where p.request.url.host == host]) : (
+        count(gaps) >= 5 and
+        mean(gaps) > 5s and
+        stddev(gaps) < 0.1 * mean(gaps)
+      )
+    )
+}
+
+rule password_guessing : auth correlation {
+  scope: log
+  select:
+    failed = request.url.path endswith "/login" and response.status in [401, 403]
+    success = request.url.path endswith "/login" and response.status in (200..399)
+  condition:
+    failed -> failed -> failed -> success within 60s
+}

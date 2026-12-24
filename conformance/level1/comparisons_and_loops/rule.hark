@@ -1,0 +1,10 @@
+rule yes_strings_by_byte { condition: "Z" < "a" and "a" < "ab" and "\xff" > "z" }
+rule yes_lists { condition: [1, 2] == [1, 2.0] and [1, 2] != [2, 1] and [1] != [1, 1] }
+rule yes_times { condition: startedDateTime < endedDateTime and startedDateTime.date == "2026-03-01" }
+rule yes_list_index { condition: for any i, v in [7, 8] : (i == 1 and v == 8) }
+rule yes_named_list_item { condition: for any h in response.headers : (h.name == "X-A" and h.value == "1") }
+rule yes_named_list_pair { condition: for any n, v in response.headers : (n == "X-A" and v == "1") }
+rule yes_object_value { condition: for all v in response.body.json : (v == 5) }
+rule yes_object_pair { condition: for any k, v in response.body.json : (k == "a" and v == 5) }
+rule yes_json_equality { condition: json("[null, 1]") == json("[null, 1.0]") and json("[1]") != json("[\"1\"]") and json("{\"a\":null,\"b\":1}") == json("{\"b\":1,\"a\":null}") }
+rule yes_last_key_counts { condition: response.body.json.a == 5 }

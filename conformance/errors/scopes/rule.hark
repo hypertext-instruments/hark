@@ -1,0 +1,7 @@
+private rule e { condition: true }
+rule p { scope: page condition: request.method == "GET" }
+rule l { scope: log condition: page.id == "a" }
+rule bare { scope: log condition: e }
+rule set { scope: log select: s = e condition: s }
+rule sets { scope: log select: s = e t = e condition: s and t }
+rule entry_refers_to_page { condition: p }

@@ -1,0 +1,16 @@
+rule chained {
+  condition:
+    1 < time < 3
+}
+rule modulo {
+  condition:
+    time % 2 == 0
+}
+rule fine {
+  condition:
+    true
+}
+rule no_condition {
+  meta:
+    a = 1
+}

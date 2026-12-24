@@ -1,0 +1,18 @@
+private rule failed { condition: response.status >= 400 }
+rule page_rule {
+  scope: page
+  patterns:
+    $n = "needle"
+  select:
+    bad = failed and page.id == "p2"
+  condition:
+    $n and count(bad) == 1 and count(entries) == 2 and count(log.entries) == 4 and page.document.index == entries[0].index
+}
+rule log_rule {
+  scope: log
+  patterns:
+    $n = "needle" in response.body
+  condition:
+    #n == 2 and @n[2] == 1 and for any p in pages : (page_rule(p)) and for any e in entries : ($n in e.response.body at 1)
+}
+rule entry_rule { condition: page.title == "p2" and count(entries) == 4 and count(pages) == 2 }

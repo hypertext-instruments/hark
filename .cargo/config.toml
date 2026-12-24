@@ -1,0 +1,3 @@
+# Lets `cargo test --target wasm32-wasip1` run what it builds.
+[target.wasm32-wasip1]
+runner = "scripts/run-wasi.mjs"

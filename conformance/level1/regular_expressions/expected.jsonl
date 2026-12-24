@@ -1,0 +1,4 @@
+{"rule":"yes_up_to","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_escaped_brace","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_brace_in_a_class","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_fullword_xor","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}

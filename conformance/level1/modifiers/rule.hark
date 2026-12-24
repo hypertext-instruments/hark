@@ -1,0 +1,17 @@
+rule modifiers {
+  patterns:
+    $nocase = "KEY" nocase
+    $fullword = "key" fullword
+    $wide = "key" wide
+    $both = "key" wide ascii
+    $xor = "key" xor(0x01-0xff)
+    $base64 = "secret" base64
+    $urlenc = "a/b" urlenc
+    $hexenc = "key" hexenc
+    $private = "key" private
+    $redact = "key" redact
+    $bytes = { FF ~00 } in response.body
+    $ = "Key"
+  condition:
+    for all of ($*) : (# > 0)
+}

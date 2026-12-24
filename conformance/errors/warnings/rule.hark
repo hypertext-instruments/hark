@@ -1,0 +1,7 @@
+rule r {
+  patterns:
+    $unused = "a"
+    $vague = /\w+/
+  condition:
+    $vague and response.headers["set-cookie"] == "a"
+}

@@ -1,0 +1,17 @@
+// Each rule says in its name whether it matches.
+rule yes_false_or_undefined { condition: not (false or comment == "x") }
+rule yes_in_skips_undefined { condition: not ("a" in [comment, "b"]) }
+rule yes_overflow_is_a_double { condition: 9223372036854775807 + 1 > 9000000000000000000 }
+rule yes_urldecode_keeps_plus { condition: urldecode("a+b%20c%zz") == "a+b c%zz" }
+rule yes_form_turns_plus_into_space { condition: request.body.form["k"] == "a b" }
+rule yes_no_offset_is_utc { condition: datetime("2026-03-01T12:00:00") == datetime("2026-03-01T13:00:00+01:00") }
+rule yes_date_alone_is_midnight { condition: datetime("2026-03-01") == datetime("2026-03-01T00:00:00Z") }
+rule yes_mapped_address { condition: in_cidr("::ffff:10.0.0.1", "10.0.0.0/8") }
+rule yes_families_differ { condition: not in_cidr("10.0.0.1", "::/0") }
+rule yes_bad_network { condition: not defined in_cidr("10.0.0.1", "10.0.0.0/33") }
+rule yes_domain_ignores_case_and_dot { condition: in_domain("WWW.Shop.Example.", "shop.example") }
+rule yes_token_needs_json { condition: not defined jwt("aaa.bbb.ccc") }
+rule yes_token_after_other_text { condition: jwt("a.b.eyJhIjoxfQ.eyJiIjoyfQ.c2ln!").payload.b == 2 }
+rule yes_empty_matches_are_dropped { patterns: $a = /x*/ private in response.body condition: #a == 1 }
+rule yes_site_of_an_address { condition: url("http://10.0.0.1/").site == "10.0.0.1" and url("http://[::1]/").site == "[::1]" }
+rule yes_no_host { condition: not defined url("/a/b").host and url("/a/b").path == "/a/b" }

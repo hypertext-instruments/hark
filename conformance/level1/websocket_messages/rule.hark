@@ -1,0 +1,10 @@
+// The third message is binary, the fourth says so but is not Base64, and the last is text.
+rule searched {
+  patterns:
+    $n = "needle"
+    $b = { FF 6E } in _webSocketMessages
+  condition:
+    $n and $b
+}
+rule stored_text { condition: _webSocketMessages[2].data == "/25lZWRsZQ==" and base64decode(_webSocketMessages[2].data) contains "needle" }
+rule not_searched_as_base64 { patterns: $s = "25lZWRsZQ" private condition: #s == 1 }

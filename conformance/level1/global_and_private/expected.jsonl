@@ -1,0 +1,4 @@
+{"rule":"quick","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"a_post","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"quick","scope":"entry","tags":[],"meta":{},"entries":[1],"matches":[]}
+{"rule":"not_a_post","scope":"entry","tags":[],"meta":{},"entries":[1],"matches":[]}

@@ -1,0 +1,1 @@
+{"rule":"token_leaves_after_login","scope":"log","tags":["exfil","correlation"],"meta":{},"entries":[0,2],"matches":[]}

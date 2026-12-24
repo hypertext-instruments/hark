@@ -1,0 +1,5 @@
+rule compare { condition: response.status == "200" }
+rule bare_number { condition: response.status }
+rule not_a_boolean { condition: not request.method }
+rule time_and_string { condition: startedDateTime < "2026-01-01" }
+rule in_string { condition: "a" in request.method }

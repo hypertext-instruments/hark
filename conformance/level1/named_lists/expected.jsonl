@@ -1,0 +1,10 @@
+{"rule":"yes_header_names_ignore_case","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_first_wins","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_all","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_all_is_empty","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_by_position","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_count","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_cookie","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_cookie_flags","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_reserved_words_after_a_dot","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_pairs","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}

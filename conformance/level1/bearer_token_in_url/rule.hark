@@ -1,0 +1,9 @@
+// The example that opens the specification, with the output it gives.
+rule bearer_token_in_url : secret {
+  meta:
+    severity = "high"
+  patterns:
+    $jwt = /eyJ[\w-]+\.eyJ[\w-]+\.[\w-]*/ redact in request.url
+  condition:
+    $jwt and isThirdParty
+}

@@ -1,0 +1,12 @@
+// Each rule says in its name whether it matches.
+rule yes_header_names_ignore_case { condition: response.headers["SERVER"] == "a" and response.headers.has("server") }
+rule yes_first_wins { condition: response.headers["x-many"] == "1" }
+rule yes_all { condition: response.headers.all("X-Many") == ["1", "2"] }
+rule yes_all_is_empty { condition: count(response.headers.all("none")) == 0 }
+rule yes_by_position { condition: response.headers[0].name == "Server" and response.headers[-1].value == "2" }
+rule yes_count { condition: count(response.headers) == 3 }
+rule no_cookie_names_have_case { condition: request.cookies.has("SID") or request.queryString.has("Q") }
+rule yes_cookie { condition: request.cookies["sid"] == "1" and request.queryString["q"] == "a b" }
+rule yes_cookie_flags { condition: for any c in response.cookies : (c.secure and not defined c.httpOnly and c.expires.date == "2027-01-01") }
+rule yes_reserved_words_after_a_dot { condition: request.queryString.all("q") == ["a b"] }
+rule yes_pairs { condition: for any name, value in response.headers : (name == "x-many" and value == "2") }

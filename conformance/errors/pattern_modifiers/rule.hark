@@ -1,0 +1,10 @@
+rule r {
+  patterns:
+    $a = "abc" nocase xor
+    $b = "ab" base64
+    $c = { 01 02 } fullword
+    $d = /(?=a)/
+    $e = "abc" base64 base64url
+  condition:
+    any of them
+}

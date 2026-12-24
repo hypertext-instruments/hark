@@ -1,0 +1,25 @@
+[package]
+name = "hark-har"
+description = "HAR file loading and the normalized model HARK rules read"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+base64.workspace = true
+encoding_rs.workspace = true
+indexmap.workspace = true
+psl.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,10 @@
+{"rule":"yes_strings_by_byte","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_lists","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_times","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_list_index","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_named_list_item","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_named_list_pair","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_object_value","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_object_pair","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_json_equality","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_last_key_counts","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}

@@ -1,0 +1,17 @@
+[package]
+name = "hark-syntax"
+description = "Lexer, parser and formatter for the HARK rule language"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

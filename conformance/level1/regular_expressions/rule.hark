@@ -1,0 +1,6 @@
+// Each rule says in its name whether it matches.
+rule yes_up_to { condition: request.url matches /^a.{,5}x$/ }
+rule no_up_to { condition: request.url matches /^a.{,3}x$/ }
+rule yes_escaped_brace { condition: comment matches /^\{"a":{1}/ }
+rule yes_brace_in_a_class { condition: comment matches /^[{]"a/ }
+rule yes_fullword_xor { patterns: $a = "key" xor(0x01-0x01) fullword private in request.method condition: #a == 1 and @a == 5 }

@@ -1,0 +1,6 @@
+rule r {
+  select:
+    s = true
+  condition:
+    true
+}

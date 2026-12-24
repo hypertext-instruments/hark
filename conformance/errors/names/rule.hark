@@ -1,0 +1,10 @@
+rule taken { condition: true }
+const taken = 1
+external string taken
+private rule on_page { scope: page condition: true }
+rule entry_to_page { condition: on_page }
+rule log_to_page { scope: log condition: on_page }
+external number LIMIT = 1
+const DOUBLE = 2 * LIMIT
+const NOW = time
+rule keyed_range { condition: for any a, b in (0..2) : (a == b) }

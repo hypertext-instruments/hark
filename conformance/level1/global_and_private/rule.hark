@@ -1,0 +1,5 @@
+global private rule finished { condition: response.status > 0 }
+private rule posts { condition: request.method == "POST" }
+rule a_post { condition: posts }
+rule not_a_post { condition: not posts }
+global rule quick { condition: time < 1s }

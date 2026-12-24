@@ -1,0 +1,22 @@
+private rule failed { condition: response.status >= 400 }
+
+rule first_of_any { scope: log condition: for any e in entries : (failed(e)) }
+rule nested { scope: log condition: for any e in entries : (e.index == 1 and for any f in entries : (f.index > e.index and failed(f))) }
+rule set_in_function { scope: log select: bad = failed condition: count(bad) == 3 }
+rule comprehension { scope: log condition: sum([e.time for e in entries where e.response.status == 200]) == 200 }
+rule comprehension_without_where { scope: log condition: count([e.time for e in entries]) == 5 }
+rule building_a_list { scope: log select: bad = failed condition: for any s in distinct([e.response.status for e in bad where failed(e)]) : (s == 404) }
+rule in_not { scope: log select: ok = not failed condition: not count(ok) == 0 }
+rule false_side_of_or { scope: log select: bad = failed ok = not failed condition: (count(bad) == 3 and false) or count(ok) == 2 }
+rule sequence { scope: log select: bad = failed ok = not failed condition: ok -> bad -> bad }
+rule sequence_and_set { scope: log select: bad = failed ok = not failed condition: ok -> bad and count(ok) > 0 }
+rule in_all { scope: log condition: for all e in entries : (e.time == 100) }
+rule in_count { scope: log condition: for 2 e in entries : (failed(e)) }
+rule in_percent { scope: log condition: for 50% e in entries : (failed(e)) }
+rule in_none { scope: log condition: for none e in entries : (e.time > 100) }
+rule too_few { scope: log condition: for 4 e in entries : (failed(e)) or true }
+rule pattern_alone { scope: log patterns: $n = "needle" condition: $n }
+rule pattern_count { scope: log patterns: $n = "needle" private condition: #n == 2 }
+rule pattern_in_not { scope: log patterns: $n = "thread" condition: not $n }
+rule pattern_in_false_branch { scope: log patterns: $n = "needle" private condition: #n > 2 or true }
+rule pattern_in_a_named_entry { scope: log patterns: $n = "needle" private condition: $n in entries[4].request.url }

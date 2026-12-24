@@ -1,0 +1,16 @@
+{"rule":"yes_false_or_undefined","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_in_skips_undefined","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_overflow_is_a_double","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_urldecode_keeps_plus","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_form_turns_plus_into_space","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_no_offset_is_utc","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_date_alone_is_midnight","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_mapped_address","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_families_differ","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_bad_network","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_domain_ignores_case_and_dot","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_token_needs_json","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_token_after_other_text","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_empty_matches_are_dropped","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_site_of_an_address","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"yes_no_host","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}

@@ -1,0 +1,7 @@
+rule base64_body { condition: response.body == "hello" }
+rule charset_body { condition: response.body == "caf\u{e9}" }
+rule no_body { condition: not defined response.body }
+rule json_body { condition: response.body.json.items[0]["user-id"] == 7 and request.body.json.a == true }
+rule params_body { condition: request.body == "user=a+b&pw=%26" and request.body.form["pw"] == "&" }
+rule form_text { condition: request.body.form["user"] == "a b" and request.body.form.has("pw") }
+rule response_mime { condition: response.mime == "text/html" }

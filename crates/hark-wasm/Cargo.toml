@@ -1,0 +1,40 @@
+[package]
+name = "hark-wasm"
+description = "Match HARK rules against HAR files, in a browser or Node"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+# This one goes to npm, not crates.io.
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hark.workspace = true
+js-sys.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true
+
+# What the compiler uses, which every browser has had since 2022. `wasm-opt` rejects it
+# unless told.
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = [
+  "-Os",
+  "--enable-bulk-memory",
+  "--enable-bulk-memory-opt",
+  "--enable-multivalue",
+  "--enable-mutable-globals",
+  "--enable-nontrapping-float-to-int",
+  "--enable-reference-types",
+  "--enable-sign-ext",
+]
+
+[lints]
+workspace = true

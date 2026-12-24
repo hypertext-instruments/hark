@@ -1,0 +1,7 @@
+// Rules behind a global rule, local host names, and missing values.
+global rule gate { condition: response.status == 200 }
+rule ok { condition: request.url.site == "localhost" and not isThirdParty }
+rule missing_value { patterns: $a = "x" condition: not $a in response.body }
+rule gated { scope: log condition: count([e for e in entries where ok(e)]) == 1 and not ok(entries[1]) }
+rule no_loop_over_undefined { scope: log condition: for none x in entries[0]._missing : (true) }
+rule no_start_no_sequence { scope: log select: a = time == 100 condition: a -> a -> a }

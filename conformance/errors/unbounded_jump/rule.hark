@@ -1,0 +1,1 @@
+rule r { patterns: $a = { 01 [2-] 02 } condition: $a }

@@ -1,0 +1,7 @@
+rule r {
+  patterns:
+    $typo = /[0-9]{1:5}/
+    $json = /{"token"/
+  condition:
+    any of them or request.url matches /a{,N}/
+}

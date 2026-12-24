@@ -1,0 +1,26 @@
+// Each rule says in its name whether it matches. The entry has no timings but `dns`.
+rule yes_or { condition: comment == "x" or true }
+rule yes_or_reversed { condition: true or comment == "x" }
+rule no_and { condition: comment == "x" and true }
+rule no_not { condition: not (comment == "x") }
+rule yes_not_and { condition: not (comment == "x" and true) }
+rule yes_not_or_false { condition: not (comment == "x" or false) }
+rule no_not_equal { condition: comment != "x" }
+rule yes_defined { condition: not defined comment }
+rule yes_default { condition: (comment ?? "none") == "none" }
+rule yes_default_chain { condition: comment ?? pageref ?? "none" == "p1" }
+rule no_minus_one { condition: timings.dns < 5 }
+rule yes_minus_one { condition: not defined timings.dns and not defined request.bodySize }
+rule yes_zero { condition: timings.send == 0 }
+rule yes_vendor_minus_one { condition: not defined timings._queued }
+rule yes_null { condition: not defined connection }
+rule yes_empty_address { condition: not defined serverIPAddress }
+rule yes_other_empty { condition: defined response.statusText and response.statusText == "" }
+rule yes_missing_object { condition: not defined cache.beforeRequest.lastAccess }
+rule yes_bad_date { condition: not defined cache.afterRequest.expires }
+rule yes_missing_item { condition: not defined request.headers["x"] and not defined request.headers[7] }
+rule no_wrong_type { condition: _number == "1" or _number contains "1" }
+rule yes_dynamic { condition: _number == 1 and _number == 1.0 }
+rule no_loop { condition: for none x in _missing : (true) }
+rule no_division { condition: defined (1 \ 0) }
+rule no_dynamic_condition { condition: _number }

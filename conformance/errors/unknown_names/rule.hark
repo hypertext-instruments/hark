@@ -1,0 +1,7 @@
+rule a {
+  patterns:
+    $a = "x"
+  condition:
+    $b or request.nope == 1 or nope(1) or c
+}
+rule c { condition: true }

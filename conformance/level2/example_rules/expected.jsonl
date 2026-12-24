@@ -1,0 +1,11 @@
+{"rule":"weak_session_cookie","scope":"entry","tags":["cookie","hardening"],"meta":{},"entries":[0],"matches":[]}
+{"rule":"jwt_alg_none","scope":"entry","tags":["auth"],"meta":{},"entries":[1],"matches":[]}
+{"rule":"cors_reflects_origin","scope":"entry","tags":["cors"],"meta":{},"entries":[1],"matches":[]}
+{"rule":"open_redirect","scope":"entry","tags":["redirect"],"meta":{},"entries":[2],"matches":[]}
+{"rule":"executable_as_image","scope":"entry","tags":["malware"],"meta":{},"entries":[3],"matches":[{"pattern":"$mz","entry":3,"target":"response.body","offset":0,"length":64,"text":"TVqQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJAAAA==","textEncoding":"base64"}]}
+{"rule":"card_skimmer","scope":"entry","tags":["exfil"],"meta":{},"entries":[4],"matches":[{"pattern":"$f1","entry":4,"target":"request.body","offset":6,"length":13,"text":"Y2FyZG51bWJlc"}]}
+{"rule":"websocket_sends_password","scope":"entry","tags":["websocket"],"meta":{},"entries":[5],"matches":[]}
+{"rule":"slow_backend","scope":"entry","tags":["performance"],"meta":{},"entries":[6],"matches":[]}
+{"rule":"uncacheable_asset","scope":"entry","tags":["performance"],"meta":{},"entries":[7],"matches":[]}
+{"rule":"parser_blocking_third_party","scope":"entry","tags":["performance","vendor"],"meta":{},"entries":[7],"matches":[]}
+{"rule":"aws_key_exposed","scope":"entry","tags":["secret","cloud"],"meta":{"description":"AWS access key ID sent or received in clear text","severity":"critical"},"entries":[8],"matches":[{"pattern":"$id","entry":8,"target":"response.body","offset":2,"length":20,"text":"sha256:d5bde4de080e64fc"}]}

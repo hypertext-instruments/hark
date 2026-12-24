@@ -1,0 +1,4 @@
+{"rule":"entry_calls","scope":"entry","tags":[],"meta":{},"entries":[1],"matches":[]}
+{"rule":"page_refers","scope":"page","tags":[],"meta":{},"entries":[],"page":"p2","matches":[]}
+{"rule":"log_refers","scope":"log","tags":[],"meta":{},"entries":[],"matches":[]}
+{"rule":"hidden_by_set","scope":"log","tags":[],"meta":{},"entries":[0],"matches":[]}

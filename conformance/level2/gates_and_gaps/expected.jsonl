@@ -1,0 +1,4 @@
+{"rule":"gate","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"ok","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"missing_value","scope":"entry","tags":[],"meta":{},"entries":[0],"matches":[]}
+{"rule":"gated","scope":"log","tags":[],"meta":{},"entries":[0],"matches":[]}

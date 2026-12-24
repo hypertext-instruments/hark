@@ -1,0 +1,1 @@
+{"rule":"bearer_token_in_url","scope":"entry","tags":["secret"],"meta":{"severity":"high"},"entries":[1],"matches":[{"pattern":"$jwt","entry":1,"target":"request.url","offset":34,"length":42,"text":"sha256:a10223673760e336"}]}

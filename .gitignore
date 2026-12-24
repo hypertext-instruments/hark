@@ -1,0 +1,15 @@
+# Cargo build output
+/target
+
+# The JavaScript package, built by wasm-pack
+/crates/hark-wasm/pkg
+
+# Nix build output and direnv cache
+/result*
+/.direnv/
+
+# Machine-specific direnv overrides
+/.envrc.local
+
+# macOS
+.DS_Store
