@@ -77,6 +77,48 @@ assert!(place.text.starts_with("sha256:"));
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
+`scope` says what matched, and `meta` has what the rule says about itself, in the order of the rule.
+This prints the severe matches, and names the page if there is one:
+
+```rust
+use hark::{MetaValue, Scope};
+# use hark::{Compiler, Har, Limits};
+# let rules = Compiler::new().compile_str(
+#     "rules.hark",
+#     r#"
+#     rule slow_page {
+#       meta: severity = "high"
+#       scope: page
+#       condition: page.pageTimings.onLoad > 3s
+#     }
+#     rule any_entry { condition: true }
+#     "#,
+# )?;
+# let har = br#"{"log": {
+#     "pages": [{"id": "page_1", "pageTimings": {"onLoad": 3400}}],
+#     "entries": [{}]
+# }}"#;
+# let har = Har::load(har, Limits::default())?;
+# let report = rules.scanner().scan(&har);
+# let mut severe = Vec::new();
+
+for found in &report.matches {
+    let is_severe = found.meta.0.iter().any(|(name, value)| {
+        name == "severity" && *value == MetaValue::String("high".to_owned())
+    });
+    if !is_severe {
+        continue;
+    }
+    match (found.scope, &found.page) {
+        (Scope::Page, Some(page)) => println!("{} on page {page}", found.rule),
+        _ => println!("{} on entries {:?}", found.rule, found.entries),
+    }
+#     severe.push((found.rule.as_str(), found.scope, found.page.as_deref()));
+}
+# assert_eq!(severe, [("slow_page", Scope::Page, Some("page_1"))]);
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
 To write the same JSON as the command, use [serde_json](https://docs.rs/serde_json):
 
 ```rust
