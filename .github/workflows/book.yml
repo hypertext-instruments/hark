@@ -1,6 +1,7 @@
 name: Publish the book
 
-# Builds the book and publishes it at https://hypertext-instruments.github.io/hark/.
+# Builds the book and the playground, and publishes them at
+# https://hypertext-instruments.github.io/hark/ and its folder playground/.
 #
 # Runs when a release is published, so the website describes the version that people install.
 # Run it from the Actions tab to publish a fix between releases: that publishes the book as it
@@ -35,7 +36,8 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install
       - run: cargo install mdbook --version 0.5.4 --locked
-      - run: mdbook build book
+      - run: cargo install wasm-pack --version 0.15.1 --locked
+      - run: scripts/website.sh
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: book/book

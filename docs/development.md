@@ -32,6 +32,7 @@ hark/
 │   ├── hark-cli/        # The `hark` binary: scan, check, fmt, lsp
 │   └── hark-wasm/       # The JavaScript package, for browsers and Node
 ├── docs/
+├── playground/          # The website that runs rules in the browser
 ├── rules/               # The example rules of the specification
 └── scripts/             # Helpers that Cargo and CI call
 ```
@@ -185,6 +186,39 @@ links MUST be full URLs. A change that a user can see SHOULD come with a change 
 `.github/workflows/book.yml` publishes it at <https://hypertext-instruments.github.io/hark/> with
 each release. To publish a fix in between, run that workflow from the Actions tab.
 
+## The Playground
+
+`playground/` is the page at <https://hypertext-instruments.github.io/hark/playground/>, which is
+published with the book. It is written in TypeScript with [Solid](https://www.solidjs.com) and
+[Tailwind CSS](https://tailwindcss.com), and built with [Vite](https://vite.dev). It uses the
+JavaScript package from this checkout, so build that first:
+
+```bash
+scripts/npm-package.sh
+cd playground
+npm ci --ignore-scripts
+npm run dev                     # Open it, and see each change at once
+npm test
+npm run check                   # Types, oxlint and the format of oxfmt (must pass)
+npm run lint:fix                # Fix what oxlint can
+npm run format:fix              # Format the code
+```
+
+- `src/components/` draws the page, `src/stores/` holds its state, and `src/lib/` does the rest.
+  Modules in `src/lib/` do not use Solid.
+- `src/lib/har.ts` prepares a recording for display, and MUST count bytes as the engine does. A test
+  compares the two.
+- `src/lib/language.ts` colors the rules. A test fails if a reserved word is missing.
+- HARK runs in two workers. One checks rules and answers the page, and the other scans, so that a
+  scan can be stopped.
+- A recording MUST NOT leave the page: not to a server, not into a link, not into the storage of
+  the browser. The content security policy in `index.html` blocks all other websites.
+- Text from rules and recordings MUST NOT become HTML. A test fails if the source has `innerHTML`.
+- Colors are tokens in `src/styles/globals.css`. Corners are square, and `data-hint` takes the place
+  of tooltips: the status bar shows it. A test checks this, and that text has enough contrast.
+
+`scripts/website.sh` builds the book and the playground together, as they are published.
+
 ## Continuous Integration
 
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request. Its
@@ -199,7 +233,7 @@ actions are pinned to commits; Dependabot keeps the pins current.
   `Cargo.toml`
 - **wasm**: runs the libraries' tests on `wasm32-wasip1`, then builds and tests the
   JavaScript package
-- **book**: builds the book
+- **book**: builds the book and the playground, and tests and checks the playground
 - **deny**: `cargo deny check` against `deny.toml` (licenses, advisories, sources)
 - **CI passed**: fails if any job above failed. It is the check `main` requires before a
   pull request merges; see [CONTRIBUTING.md](CONTRIBUTING.md#repository-settings).

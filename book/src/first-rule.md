@@ -1,7 +1,8 @@
 # Your first rule
 
 This page goes from a recording to a working rule. It uses [shop.har](examples/shop.har), a small
-recording of a made-up shop. Download it to follow along.
+recording of a made-up shop. Download it to follow along, or use
+[the playground](https://hypertext-instruments.github.io/hark/playground/), which has it already.
 
 ## Get a recording
 

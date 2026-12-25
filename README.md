@@ -36,7 +36,9 @@ error, a file cannot be scanned or a rule reaches a limit, and says why on stand
 matched text, and `hark scan --help` lists the limits. Errors and warnings are colored in a
 terminal unless `NO_COLOR` is set; `--color` overrides that.
 
-[The book](https://hypertext-instruments.github.io/hark/) explains how to write and run rules.
+[The book](https://hypertext-instruments.github.io/hark/) explains how to write and run rules, and
+[the playground](https://hypertext-instruments.github.io/hark/playground/) runs them in your
+browser, without installing anything.
 [docs/spec.md](docs/spec.md) defines the language, and
 [rules/examples.hark](rules/examples.hark) holds example rules. To scan from Rust, use the
 `hark-rules` crate, which is imported as `hark`;
