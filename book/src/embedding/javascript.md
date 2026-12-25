@@ -1,28 +1,13 @@
 # From JavaScript
 
-The package `hark-wasm` runs HARK in a browser and in Node, as WebAssembly. Everything happens where
-the code runs, so a page can scan a recording without uploading it.
+The package `@hypertext-instruments/hark` runs HARK in a browser and in Node, as WebAssembly.
+Everything happens where the code runs, so a page can scan a recording without uploading it.
 
 ## Getting the package
 
-It is not on npm yet, so build it. This needs [Rust](https://rustup.rs), Node and
-[wasm-pack](https://wasm-bindgen.github.io/wasm-pack/):
-
 ```sh
-git clone https://github.com/hypertext-instruments/hark
-cd hark
-wasm-pack build crates/hark-wasm --target web --profile wasm-release-lto
-npm pack ./crates/hark-wasm/pkg
+npm install @hypertext-instruments/hark
 ```
-
-The last command makes one file, with the version in its name. Install it in your own project, where
-`../hark` is the folder from above:
-
-```sh
-npm install ../hark/hark-wasm-*.tgz
-```
-
-On Windows, write the whole name of the file instead of the `*`.
 
 It has types for TypeScript. The browser downloads about 1 MB, if your server compresses files.
 
@@ -31,7 +16,7 @@ It has types for TypeScript. The browser downloads about 1 MB, if your server co
 `init` loads the WebAssembly file, and has to finish before anything else is called:
 
 ```js
-import init, { compile } from "hark-wasm";
+import init, { compile } from "@hypertext-instruments/hark";
 
 await init();
 
@@ -45,7 +30,7 @@ document.querySelector("input[type=file]").onchange = async (event) => {
 ```
 
 This works as it is with [Vite](https://vite.dev). Without a bundler, copy the folder
-`crates/hark-wasm/pkg` to your site, and import `./pkg/hark_wasm.js` from a
+`node_modules/@hypertext-instruments/hark` to your site, and import `./hark/hark.js` from a
 `<script type="module">`. The page has to come from a web server, because browsers do not load
 modules from a file on the disk.
 
@@ -55,9 +40,9 @@ Node loads the WebAssembly file from the disk:
 
 ```js,node
 import { readFileSync } from "node:fs";
-import { compile, initSync } from "hark-wasm";
+import { compile, initSync } from "@hypertext-instruments/hark";
 
-const wasm = new URL(import.meta.resolve("hark-wasm/hark_wasm_bg.wasm"));
+const wasm = new URL(import.meta.resolve("@hypertext-instruments/hark/hark_bg.wasm"));
 initSync({ module: readFileSync(wasm) });
 
 const rules = compile("rule server_error { condition: response.status >= 500 }");
@@ -177,7 +162,7 @@ A scan blocks the page until it is done, which you notice with a large recording
 [worker](https://developer.mozilla.org/docs/Web/API/Web_Workers_API) instead. This is `worker.js`:
 
 ```js
-import init, { compile } from "hark-wasm";
+import init, { compile } from "@hypertext-instruments/hark";
 
 const ready = init();
 

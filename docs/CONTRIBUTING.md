@@ -72,6 +72,9 @@ For the book, choose "GitHub Actions" as the source under Settings → Pages. Th
 Environments → `github-pages`, let the branch `main` and tags that match `v*` deploy. Without the
 tags, a release cannot publish the book.
 
+For the JavaScript package, add an environment named `npm` in the same place, and let only tags that
+match `v*` deploy. [releasing.md](releasing.md#connecting-npm) has the settings on npm.
+
 **CI passed** is the last job in `.github/workflows/ci.yml` and fails if any job before
 it failed. A pull request that touches only documentation skips the jobs that check code,
 and passes. A new CI job joins the requirement by being listed in its `needs`, with no

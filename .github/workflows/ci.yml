@@ -121,7 +121,7 @@ jobs:
           cargo test --workspace --exclude hark-cli --exclude hark-lsp --exclude hark-wasm
           --lib --tests --target wasm32-wasip1
       - run: cargo install wasm-pack --version 0.15.1 --locked
-      - run: wasm-pack build crates/hark-wasm --target web --profile wasm-release-lto
+      - run: scripts/npm-package.sh
       - run: node --test crates/hark-wasm/tests/package.test.mjs
 
   # The examples in the book are checked by the tests. This checks that it builds.

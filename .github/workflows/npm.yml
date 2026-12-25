@@ -1,0 +1,64 @@
+name: Publish to npm
+
+# Builds the JavaScript package and submits it to npm when a release is published. It is public
+# only after a maintainer approves it on npm; see docs/releasing.md.
+#
+# Run it from the Actions tab to build and check the package without submitting it.
+#
+# npm trusts this workflow by the name of this file and of the environment below, so there is no
+# token. Changing either one means setting up the connection on npm again.
+#
+# Third-party actions are pinned to commits rather than tags, because a tag can be moved.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # `npm stage` needs 11.15 or newer, which the runner may not have.
+  NPM: npm@11.21.3
+
+jobs:
+  build:
+    name: Build
+    if: github.event_name != 'release' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: cargo install wasm-pack --version 0.15.1 --locked
+      - run: scripts/npm-package.sh
+      - run: node --test crates/hark-wasm/tests/package.test.mjs
+      - run: mkdir dist && npx --yes "$NPM" pack ./crates/hark-wasm/pkg --pack-destination dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: dist/*.tgz
+          if-no-files-found: error
+
+  # Apart from the build, so that no code of a dependency runs where npm trusts the job.
+  submit:
+    name: Submit
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    environment: npm
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+          path: dist
+      - run: npx --yes "$NPM" stage publish ./dist/*.tgz

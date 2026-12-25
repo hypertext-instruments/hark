@@ -135,12 +135,13 @@ cargo test --workspace --exclude hark-cli --exclude hark-lsp --exclude hark-wasm
 They MUST NOT need threads, a clock, or a file system. `Compiler::compile_file` and
 `compile_str` read files; `compile_with` is their equivalent without one.
 
-`hark-wasm` is the JavaScript package. Its tests are in JavaScript and use the built package,
-so build it first, with [wasm-pack](https://wasm-bindgen.github.io/wasm-pack/):
+`hark-wasm` is the JavaScript package, `@hypertext-instruments/hark` on npm. Its tests are
+in JavaScript and use the built package, so build it first, with
+[wasm-pack](https://wasm-bindgen.github.io/wasm-pack/):
 
 ```bash
 # Build into crates/hark-wasm/pkg
-wasm-pack build crates/hark-wasm --target web --profile wasm-release-lto
+scripts/npm-package.sh
 
 node --test crates/hark-wasm/tests/package.test.mjs
 ```

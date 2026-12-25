@@ -8,12 +8,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { compile, format, initSync } from "../pkg/hark_wasm.js";
+import { compile, format, initSync } from "../pkg/hark.js";
 
 const root = new URL("../../../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root));
 
-initSync({ module: read("crates/hark-wasm/pkg/hark_wasm_bg.wasm") });
+initSync({ module: read("crates/hark-wasm/pkg/hark_bg.wasm") });
 
 const har = JSON.stringify({
   log: {
@@ -140,8 +140,9 @@ test("format", () => {
 // block has what it prints. The other `js` blocks are for a browser, and are not checked.
 const setup = `
 import { readFileSync } from "node:fs";
-import { compile, format, initSync } from "hark-wasm";
-initSync({ module: readFileSync(new URL(import.meta.resolve("hark-wasm/hark_wasm_bg.wasm"))) });
+import { compile, format, initSync } from "@hypertext-instruments/hark";
+const wasm = import.meta.resolve("@hypertext-instruments/hark/hark_bg.wasm");
+initSync({ module: readFileSync(new URL(wasm)) });
 const har = readFileSync("capture.har");
 `;
 
@@ -153,7 +154,8 @@ test("the examples in the book", () => {
 
   const folder = mkdtempSync(join(tmpdir(), "hark-book-"));
   try {
-    const installed = join(folder, "node_modules/hark-wasm");
+    const { name } = JSON.parse(read("crates/hark-wasm/pkg/package.json"));
+    const installed = join(folder, "node_modules", name);
     cpSync(fileURLToPath(new URL("../pkg", import.meta.url)), installed, { recursive: true });
     writeFileSync(join(folder, "capture.har"), read("book/src/examples/shop.har"));
     for (const [, kind, code, expected] of examples) {

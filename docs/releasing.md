@@ -47,9 +47,39 @@ A pull request from a fork gets no label on its own. Add it by hand before mergi
    This is permanent: a version can be yanked, but not replaced or removed. If it stops
    partway, publish the crates that are left with `cargo publish -p <crate>`, in the order
    that the dry run lists them. `hark-wasm` is left out, since it is not for crates.io.
+5. Approve the JavaScript package. Publishing the GitHub release starts
+   `.github/workflows/npm.yml`, which submits `@hypertext-instruments/hark` to npm. On npmjs.com,
+   open **Staged Packages**, check the version, and approve it with two-factor authentication. This
+   is permanent too: npm never takes the same version twice.
 
-Running the workflow from the Actions tab builds the same archives into a workflow
+Running `release.yml` from the Actions tab builds the same archives into a workflow
 artifact without making a release.
 
 The executables are not signed. macOS may refuse to run a downloaded one until
 `xattr -d com.apple.quarantine hark`.
+
+## Connecting npm
+
+npm accepts the package from the workflow without a token, once the two are connected. Under
+Settings → Trusted Publisher of the package on npmjs.com, choose GitHub Actions and set:
+
+| Field                | Value                                                    |
+| -------------------- | -------------------------------------------------------- |
+| Organization or user | `hypertext-instruments`                                  |
+| Repository           | `hark`                                                   |
+| Workflow filename    | `npm.yml`                                                |
+| Environment name     | `npm`                                                    |
+| Allowed actions      | Neither extra one, so that a maintainer has to approve   |
+
+Do this right before a release. npm drops a new connection that has not published anything within
+two days. If it was missing or dropped, set it up again and choose "Re-run failed jobs" on the run.
+
+The connection needs a package that exists, so the first version is published by hand, from a clean
+checkout:
+
+```bash
+scripts/npm-package.sh
+npm login
+npm publish ./crates/hark-wasm/pkg
+npm logout
+```
