@@ -124,7 +124,8 @@ jobs:
       - run: scripts/npm-package.sh
       - run: node --test crates/hark-wasm/tests/package.test.mjs
 
-  # The examples in the book are checked by the tests. This checks that it builds.
+  # The examples in the book are checked by the tests. This checks that the website builds, and
+  # tests the playground.
   book:
     name: Book
     needs: changes
@@ -137,7 +138,10 @@ jobs:
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo install mdbook --version 0.5.4 --locked
-      - run: mdbook build book
+      - run: cargo install wasm-pack --version 0.15.1 --locked
+      - run: scripts/website.sh
+      - run: npm run check
+        working-directory: playground
 
   deny:
     name: Deny

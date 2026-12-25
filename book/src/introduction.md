@@ -53,9 +53,14 @@ $ hark scan token.hark shop.har | jq
 The rule matched entry 4, the fifth request in the file. Because of `redact`, the report has a
 hash in place of the token.
 
+[The playground](https://hypertext-instruments.github.io/hark/playground/) opens with this rule and
+this recording. There you can change the rule and see at once what it matches. It runs in your
+browser, and does not upload the recordings that you open.
+
 ## Where to go next
 
-- New to HARK: [install it](installation.md), then write [your first rule](first-rule.md).
+- New to HARK: try [the playground](https://hypertext-instruments.github.io/hark/playground/), or
+  [install it](installation.md), then write [your first rule](first-rule.md).
 - You know YARA: read [what changes from YARA](specification.md#what-changes-from-yara), then
   [Conditions](rules/conditions.md).
 - A rule does not do what you expect: see [Missing values](rules/missing.md), the most common
