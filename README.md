@@ -46,11 +46,11 @@ The library also works as WebAssembly, in a browser (`wasm32-unknown-unknown`) o
 server (`wasm32-wasip1`). A browser has no files to read, so load the rules yourself and
 use `Compiler::compile_with`, which asks your code for each `include`.
 
-From JavaScript or TypeScript, use the package in [hark-wasm](crates/hark-wasm/README.md). It is not
-on npm yet, so build it:
+From JavaScript or TypeScript, use the package
+[@hypertext-instruments/hark](crates/hark-wasm/README.md):
 
 ```
-wasm-pack build crates/hark-wasm --target web --profile wasm-release-lto
+npm install @hypertext-instruments/hark
 ```
 
 ## Install

@@ -1,11 +1,15 @@
-# hark-wasm
+# @hypertext-instruments/hark
 
 Matches [HARK](https://github.com/hypertext-instruments/hark) rules against HTTP
 Archive (HAR) files, in a browser or Node. Files are scanned where the code runs, and are
 not sent anywhere.
 
+```sh
+npm install @hypertext-instruments/hark
+```
+
 ```js
-import init, { compile } from "hark-wasm";
+import init, { compile } from "@hypertext-instruments/hark";
 
 await init();
 
@@ -40,9 +44,10 @@ In Node, load the module from its file rather than with `init()`:
 
 ```js
 import { readFileSync } from "node:fs";
-import { compile, initSync } from "hark-wasm";
+import { compile, initSync } from "@hypertext-instruments/hark";
 
-initSync({ module: readFileSync(new URL(import.meta.resolve("hark-wasm/hark_wasm_bg.wasm"))) });
+const wasm = import.meta.resolve("@hypertext-instruments/hark/hark_bg.wasm");
+initSync({ module: readFileSync(new URL(wasm)) });
 ```
 
 HAR files often hold live credentials, and so can the `text` of a match. Patterns marked
